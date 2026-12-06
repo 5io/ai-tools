@@ -1,14 +1,16 @@
 ---
 name: 5io-govern
-description: "Audit a milestone or repository for stale guidance, duplicated rules, verification gaps, and unresolved Git branches or worktrees."
+description: "Audit a milestone or repository, including the workflow plugin itself, for stale guidance, duplicated rules, verification gaps, and unresolved Git branches or worktrees."
 ---
 
 # 里程碑治理
 
 - 以最终待验版本对照确认版方案，检查代码、功能行为和文档。沿用验收编号，按项目说明、CI、代码和版本证据选检查。按场景取证，例如 UI 实际操作、API 契约或迁移、外部业务流程、开发环境启动；保留实际结果及未验原因。对重复规则找出适合的单一来源。
 - 用只读 Git 信息盘点相关分支与 worktree。区分已合并、有未提交或未推送工作、仍在进行，以及状态待确认的项。注明依据和远端信息是否为现有缓存。
-- 给出少量可执行的治理项，标明影响、证据和建议顺序。对重复且可复现的问题，记录出现的场景、证据和改进候选。项目专属规则留在项目的规则来源，可能跨项目复用的规则在进入插件前先独立审查并试跑。
+- 主动找不一致和不合理的做法。用户陈述与代码、测试或官方规则有冲突时，指出具体证据、影响和建议。授权内能证实的机械问题直接修正并复验；命名取舍、产品边界或扩大范围时，带上证据和建议请用户决定。对重复且可复现的问题，记录出现的场景、证据和改进候选。项目专属规则留在项目的规则来源，可能跨项目复用的规则在进入插件前先独立审查并试跑。
 - 按已经授权的范围修订文件。合并、移除 worktree 或删除分支前核实归属、未提交工作和合并状态，并遵守任务授权。
+
+同一套原则用于工作流插件和使用方各自的仓库。用当前仓库的入口、约定和 CI 作证；治理插件时还核对宿主清单、技能和实际安装。当前指南只写读者能据此执行的现状，清除范围外内容、无关历史和演进过程。确有用途的发布记录、迁移说明和审计资料各自保留。
 
 ## 从三类证据开始
 

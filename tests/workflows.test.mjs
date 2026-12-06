@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 const scopeScript = fileURLToPath(new URL(
-  "../plugins/5io-dev-workflow/skills/5io-code-review/scripts/check-scope.mjs", import.meta.url,
+  "../plugins/workflows/skills/5io-code-review/scripts/check-scope.mjs", import.meta.url,
 ));
 
 function run(cwd, file, args) {
@@ -29,7 +29,7 @@ function write(repo, path, content) {
 }
 
 function fixture(context) {
-  const repo = mkdtempSync(join(tmpdir(), "5io-workflow-"));
+  const repo = mkdtempSync(join(tmpdir(), "5io-"));
   context.after(() => rmSync(repo, { recursive: true, force: true }));
   git(repo, "init", "-q");
   git(repo, "config", "user.name", "5io fixture");
@@ -293,7 +293,7 @@ test("scope review avoids configured filesystem monitors and worktree filters", 
 test("milestone handoff preserves task IDs, exposes progress, and rejects invalid records", (context) => {
   const repo = fixture(context);
   const script = fileURLToPath(new URL(
-    "../plugins/5io-dev-workflow/skills/5io-plan/scripts/milestone.mjs", import.meta.url,
+    "../plugins/workflows/skills/5io-plan/scripts/milestone.mjs", import.meta.url,
   ));
   const filename = "milestone.json";
   const task = (id, dependsOn = []) => ({
@@ -338,4 +338,78 @@ test("milestone handoff preserves task IDs, exposes progress, and rejects invali
   }
   write(repo, filename, "{");
   assert.equal(check().status, 1);
+});
+
+test("marketplace stamps one increasing version for both hosts", (context) => {
+  const repo = fixture(context);
+  const source = fileURLToPath(new URL("../", import.meta.url));
+  for (const path of [".agents", ".claude-plugin", ".github", "plugins", "scripts", "templates", "README.md", "AGENTS.md"]) {
+    cpSync(join(source, path), join(repo, path), { recursive: true });
+  }
+
+  const portable = join(repo, "plugins/workflows/plugin.json");
+  const claude = join(repo, "plugins/workflows/.claude-plugin/plugin.json");
+  const read = (path) => JSON.parse(readFileSync(path, "utf8"));
+  const setVersion = (path, version) => writeFileSync(path, JSON.stringify({ ...read(path), version }));
+  const check = (...args) => run(repo, process.execPath, ["scripts/check-marketplace.mjs", ...args]);
+  const stampAt = (iso) => {
+    const freeze = `const RealDate = Date; globalThis.Date = class extends RealDate {
+      constructor(...args) { super(...(args.length ? args : [${JSON.stringify(iso)}])); }
+    };`;
+    return run(repo, process.execPath, [
+      "--import", "data:text/javascript," + encodeURIComponent(freeze),
+      "scripts/check-marketplace.mjs", "--stamp-version",
+    ]);
+  };
+  const setBoth = (version) => {
+    for (const path of [portable, claude]) setVersion(path, version);
+  };
+  const expectStamp = (iso, expected) => {
+    const result = stampAt(iso);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(read(portable).version, expected);
+    assert.equal(read(claude).version, expected);
+    assert.equal(check().status, 0);
+  };
+
+  setBoth("0.4.0");
+  const lock = join(repo, ".stamp-version.lock");
+  mkdirSync(lock);
+  assert.match(stampAt("2026-12-05T16:00:00Z").stderr, /EEXIST/);
+  assert.equal(read(portable).version, "0.4.0");
+  rmdirSync(lock);
+  expectStamp("2026-12-05T16:00:00Z", "26.1206.44001");
+  expectStamp("2026-12-06T15:59:59Z", "26.1206.44002");
+  expectStamp("2026-12-06T16:00:00Z", "26.1207.44101");
+  assert.match(stampAt("2026-12-05T16:00:00Z").stderr, /precedes existing version/);
+  assert.equal(read(portable).version, "26.1207.44101");
+
+  setBoth("26.1206.44098");
+  expectStamp("2026-12-06T01:00:00Z", "26.1206.44099");
+  assert.match(stampAt("2026-12-06T02:00:00Z").stderr, /limit \(99\)/);
+  assert.equal(read(portable).version, "26.1206.44099");
+  expectStamp("2026-12-06T16:00:00Z", "26.1207.44101");
+
+  setBoth("0.4.0");
+  expectStamp("2028-02-28T16:00:00Z", "28.229.16001");
+  expectStamp("2028-02-29T16:00:00Z", "28.301.16101");
+  expectStamp("2028-12-31T16:00:00Z", "29.101.10101");
+  setBoth("29.229.16001");
+  assert.match(check().stderr, /Invalid release date/);
+  setBoth("29.101.10100");
+  assert.match(check().stderr, /Invalid release sequence/);
+  setBoth("29.101.10101");
+  setVersion(claude, "0.4.0");
+  assert.equal(check().status, 1);
+  setBoth("29.101.10101");
+
+  const skill = "plugins/workflows/skills/5io-plan/SKILL.md";
+  const skillText = readFileSync(join(repo, skill), "utf8");
+  write(repo, skill, skillText + "\n[Missing script](scripts/missing.mjs)\n");
+  assert.match(check().stderr, /missing\.mjs/);
+  write(repo, skill, skillText);
+  write(repo, "README.md", "[Missing doc](templates/missing.md)\n");
+  assert.match(check().stderr, /missing\.md/);
+  write(repo, "README.md", "codex plugin add stale@ai-tools\n");
+  assert.match(check().stderr, /Unknown install ID/);
 });

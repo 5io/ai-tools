@@ -1,0 +1,20 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "5io",
+  "version": "26.1206.44001",
+  "description": "AI-assisted development workflows for repository exploration, planning, delegation, diff review, debugging, and maintenance. Website: https://5io.cc/ai-tools",
+  "repository": "https://github.com/5io/ai-tools",
+  "license": "MIT",
+  "author": {
+    "name": "5io"
+  },
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "5io Workflows",
+        "shortDescription": "AI development workflows",
+        "websiteURL": "https://5io.cc/ai-tools"
+      }
+    }
+  }
+}

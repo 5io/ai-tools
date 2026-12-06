@@ -1,8 +1,7 @@
-# ai-tools 仓库约定
+# 5io AI Tools 仓库约定
 
-- 本仓库维护跨平台 Agent Skills 和开发工作流。面向使用者的项目规则示例放在 `templates/`，这里记录本仓库自身的维护规则。
-- 插件放在 `plugins/<plugin>/`，Skill 放在包内 `skills/<skill>/SKILL.md`。名称用 `5io-` 前缀，Skill 目录名与 YAML 的 `name` 一致。
-- 优先让每个 Skill 可单独使用。引用运行时资料时用包内相对路径。项目命令、分支名、模型及业务约束由使用者或目标仓库提供。
-- 新增插件包时同步 Codex 和 Claude Code 的市场条目。发布时同步两份插件 manifest 的版本，并更新 README。
-- 改动后运行 `node scripts/check-marketplace.mjs` 和 `git diff --check`。改动安装路径或 manifest 格式时，用可用的宿主客户端在隔离配置中检验发现与安装。
-- 改动范围检查或方案交接时，运行 `node --test tests/workflows.test.mjs`，验证临时 Git 仓库中的范围分类和里程碑样例。
+- 七个技能的源码在 `plugins/workflows/skills/`。技能目录名与 `SKILL.md` 的 `name` 一致。脚本和资料随技能交付，引用用包内相对路径。安装说明见 [README](README.md)。
+- 技能应能单独使用。缺少配套技能、工具或权限时，说明哪些检查未完成。项目路径、命令和业务规则以使用方仓库为准。
+- 保留他人的未提交改动。提交前检查差异，凭据、真实用户数据和本机配置不得进入仓库或插件包。推送、发版和修改日常客户端安装须有明确授权。
+- 在仓库根目录运行 `node scripts/check-marketplace.mjs`、`node --test tests/workflows.test.mjs` 和 `git diff --check`。修改市场条目、插件路径或清单格式时，用可用宿主的隔离配置验证安装和技能发现，记录未实测项。
+- 发布前运行 `node scripts/check-marketplace.mjs --stamp-version` 同步两份插件清单，并核对发布提交与验证结果。版本以 `plugins/workflows/plugin.json` 为源。按北京时间生成 `两位年.月日.序号`，第三段等于 10000 加年内天数乘 100 再加当天发布序号（01–99）。
