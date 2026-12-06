@@ -1,0 +1,9 @@
+{
+  "5io-bug-fix": "Reproduce, diagnose, and verify a fix",
+  "5io-code-review": "Review a diff against its baseline",
+  "5io-delegate": "Hand off a bounded task with evidence",
+  "5io-explore": "Trace code and map the repository",
+  "5io-govern": "Check milestone evidence and project rules",
+  "5io-plan": "Define scope, decisions, and acceptance",
+  "5io-research": "Research external evidence and compare options"
+}

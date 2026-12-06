@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, readdirSync, readFileSync, realpathSync, rmdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -27,9 +27,10 @@ for (const host of companionHosts) {
 }
 
 const args = process.argv.slice(2);
-assert.ok(args.length === 0 || (args.length === 1 && args[0] === "--stamp-version"),
-  "Usage: node scripts/check-marketplace.mjs [--stamp-version]");
-const stamp = args.length > 0;
+assert.ok(args.length === 0 || (args.length === 1 && ["--stamp-version", "--sync-branding"].includes(args[0])),
+  "Usage: node scripts/check-marketplace.mjs [--stamp-version | --sync-branding]");
+const stamp = args[0] === "--stamp-version";
+const syncBranding = args[0] === "--sync-branding";
 if (stamp) {
   const lock = resolve(root, ".stamp-version.lock");
   mkdirSync(lock);
@@ -89,6 +90,42 @@ function checkLinks(file, boundary, content = readFileSync(file, "utf8"), allowD
   }
 }
 
+function syncSkillBranding(plugin, skills) {
+  const config = readJson(resolve(plugin, "assets/skill-branding.json"));
+  assert.deepEqual(Object.keys(config).sort(), skills.map(({ name }) => name).sort(),
+    "Skill branding must match the packaged skill names");
+
+  const generated = new Map();
+  for (const { name } of skills) {
+    const description = config[name];
+    assert.ok(typeof description === "string" && description.trim() && !/[\r\n]/.test(description),
+      "Invalid Codex skill description: " + name);
+    const icon = "./assets/icon.svg";
+    const manifest = [
+      "# Generated from plugins/workflows/assets/skill-branding.json.",
+      "interface:",
+      "  display_name: " + JSON.stringify(name),
+      "  short_description: " + JSON.stringify(description),
+      "  icon_small: " + JSON.stringify(icon),
+      "  icon_large: " + JSON.stringify(icon),
+      "",
+    ].join("\n");
+    const svg = readFileSync(resolve(plugin, "assets", name + ".svg"), "utf8");
+    generated.set(resolve(plugin, "skills", name, "agents/openai.yaml"), manifest);
+    generated.set(resolve(plugin, "skills", name, icon), svg);
+  }
+  for (const [path, content] of generated) {
+    if (syncBranding) {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, content.replaceAll("\r\n", "\n"));
+    } else {
+      assert.ok(existsSync(path) &&
+        readFileSync(path, "utf8").replaceAll("\r\n", "\n") === content.replaceAll("\r\n", "\n"),
+        "Stale or missing skill branding: " + path + ". Run --sync-branding.");
+    }
+  }
+}
+
 const pluginNames = new Set();
 const packagePaths = new Set();
 const realPluginDirectory = realpathSync(pluginDirectory);
@@ -137,6 +174,7 @@ for (const { name, source } of marketplace.plugins) {
   const skills = readdirSync(resolve(plugin, "skills"), { withFileTypes: true })
     .filter((entry) => entry.isDirectory());
   assert.ok(skills.length, `No skills in ${name}`);
+  if (plugin === resolve(pluginDirectory, "workflows")) syncSkillBranding(plugin, skills);
   for (const { name: skill } of skills) {
     assert.match(skill, /^5io-[a-z0-9-]+$/);
     assert.ok(!skillNames.has(skill), `Duplicate skill: ${skill}`);

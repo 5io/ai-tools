@@ -1,3 +1,4 @@
+# Generated from plugins/workflows/assets/skill-branding.json.
 interface:
   display_name: "5io-research"
   short_description: "Research external evidence and compare options"

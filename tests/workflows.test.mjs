@@ -416,6 +416,26 @@ test("marketplace stamps one increasing version for all hosts", (context) => {
   delete catalog.plugins[0].version;
   writeFileSync(codebuddyCatalog, JSON.stringify(catalog));
 
+
+  const branding = "plugins/workflows/assets/skill-branding.json";
+  const metadata = "plugins/workflows/skills/5io-plan/agents/openai.yaml";
+  const sourceIcon = "plugins/workflows/assets/5io-plan.svg";
+  const installedIcon = "plugins/workflows/skills/5io-plan/assets/icon.svg";
+  const brandingConfig = read(join(repo, branding));
+  brandingConfig["5io-plan"] = "Test the regenerated description";
+  write(repo, branding, JSON.stringify(brandingConfig));
+  assert.match(check().stderr, /Stale or missing skill branding/);
+  assert.equal(check("--sync-branding").status, 0);
+  assert.match(readFileSync(join(repo, metadata), "utf8"), /Test the regenerated description/);
+
+  const svg = readFileSync(join(repo, sourceIcon), "utf8").replace("#71869c", "#798da2");
+  write(repo, sourceIcon, svg);
+  rmSync(join(repo, installedIcon));
+  assert.match(check().stderr, /Stale or missing skill branding/);
+  assert.equal(check("--sync-branding").status, 0);
+  assert.equal(readFileSync(join(repo, installedIcon), "utf8"), svg.replaceAll("\r\n", "\n"));
+  assert.equal(check().status, 0);
+
   const skill = "plugins/workflows/skills/5io-plan/SKILL.md";
   const skillText = readFileSync(join(repo, skill), "utf8");
   write(repo, skill, skillText + "\n[Missing script](scripts/missing.mjs)\n");

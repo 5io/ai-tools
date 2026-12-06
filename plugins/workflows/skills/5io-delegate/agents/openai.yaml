@@ -1,3 +1,4 @@
+# Generated from plugins/workflows/assets/skill-branding.json.
 interface:
   display_name: "5io-delegate"
   short_description: "Hand off a bounded task with evidence"

@@ -1,3 +1,4 @@
+# Generated from plugins/workflows/assets/skill-branding.json.
 interface:
   display_name: "5io-code-review"
   short_description: "Review a diff against its baseline"
