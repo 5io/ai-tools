@@ -13,7 +13,7 @@
 
 交接时提供已批准的方案和范围、Git 基线以及待审提交或工作区。从审批记录或发起审查的人取得获批内容的完整提交 SHA 和仓库相对路径，也可以直接提供从审查对象以外取得的可信快照。将候选改动中的方案或范围变更单独列为审查项。审查者逐一对照实际变更与允许范围、禁改和高风险路径，并标出缺少证据的验收项。
 
-例如，方案允许改报表实现及其测试，diff 却还修改了权限配置。先把权限配置记为范围外变更，核对是否有已确认的范围变更，然后再审业务逻辑。授权范围不清时，继续检查明确的部分，并报告需要确认的路径。可直接使用 [独立 diff 审查提示词](prompts/独立-diff-审查.md)。
+例如，方案允许改报表实现及其测试，diff 却还修改了权限配置。先把权限配置记为范围外变更，核对是否有已确认的范围变更，然后再审业务逻辑。授权范围不清时，继续检查明确的部分，并报告需要确认的路径。独立审查时另开会话，选择能看到待审快照的 checkout 或 worktree，并调用 `5io-code-review`。
 
 有 Git 和 Node.js 时，可以把 [范围 JSON 模板](templates/审查范围.json) 填好，与确认版方案放在一起。下面的命令从本仓库运行，检查目标项目中一段提交的范围：
 
@@ -38,14 +38,18 @@ node plugins/5io-dev-workflow/skills/5io-code-review/scripts/check-scope.mjs --r
 
 ## 怎么用
 
-在客户端选中 Skill，或在任务里点名。Codex 用 `$` 选择，Claude Code 市场安装后可用 `/5io-dev-workflow:5io-plan`，项目级安装后用 `/5io-plan`。
+在客户端选中 Skill，或在任务里点名。Claude Code 市场安装后可用 `/5io-dev-workflow:5io-plan`，项目级安装后用 `/5io-plan`。
+
+**Codex 新会话**。在桌面端 Plugins 或 CLI `/plugins` 中启用或更新插件，然后在目标项目开新会话。任务符合 Skill 的 `description` 时，Codex 可隐式选用。需要指定时用 `$` 菜单选择 `5io-plan` 等 Skill，或在 CLI 输入 `$5io-plan`。参见 [插件](https://learn.chatgpt.com/docs/plugins)和 [Skill 触发说明](https://developers.openai.com/plugins/concepts/skills)。
+
+**Codex 已有会话**。若 `$` 菜单已经显示目标 Skill，可在下一条消息显式选择。刚安装或更新后若找不到 Skill，或者需要确认使用新版，开新会话并交接当前任务。若现有会话有权读取源码，也可明确让它读取指定的 `SKILL.md` 并按其工作。个人指令保存在所选机器的全局 `AGENTS.md`；Codex 启动时叠加项目 `AGENTS.md`。市场安装与更新由宿主管理。参见 [个性化设置](https://learn.chatgpt.com/docs/reference/settings#personalization)和 [项目指令发现](https://learn.chatgpt.com/docs/agent-configuration/agents-md)。
 
 - **小改**。范围和验收明确时直接实现，运行相关快测。
 - **复杂功能**。先用 `5io-explore` 查现状、用 `5io-plan` 对齐方案。确认后按需用 `5io-delegate` 交接实现，最后另开会话用 `5io-code-review` 并按项目 CI 验收。
 - **疑难 Bug**。先用 `5io-bug-fix` 复现并查根因，跨模块或高风险修复完成后走独立审查。
 - **里程碑收尾**。用 `5io-govern` 核对验收、文档和遗留工作。
 
-例如，「用 `5io-plan` 先为批量重试写方案。需要保留失败项，先讲清部分成功后的界面状态及验收，等我确认再改。」也可直接复制 [人话方案](prompts/人话方案.md)、[里程碑模板](templates/里程碑方案.md) 或 [技术选型与性能排查提示词](prompts/补充工作流.md)。
+例如，「用 `5io-plan` 先为批量重试写方案。需要保留失败项，先讲清部分成功后的界面状态及验收，等我确认再改。」复杂交付可沿用 [里程碑模板](templates/里程碑方案.md)。普通方案正文保留业务目标、取舍和验收，Git 与执行证据按需放到交接和交付记录。
 
 跨会话时，先记录方案和范围的获批来源，再交接实现和审查。实现者按验收编号报告实际结果，并优先运行相关快测。独立审查确认候选改动后，按编号核对证据。发布或合并前按目标项目的既有规则运行合并检查。
 
@@ -83,14 +87,14 @@ claude plugin install 5io-dev-workflow@5io-ai-tools
 
 #### 项目级安装
 
-把 [skills](plugins/5io-dev-workflow/skills) 下所需的 `5io-*` **目录**复制到目标仓库下列位置。最终路径例如 `.agents/skills/5io-plan/SKILL.md`。使用仓库复制时，可以把复制后的 Skill 提交到目标仓库，与团队共享。每个客户端任选市场或项目级安装，避免同时加载同名 Skill。
+把 [skills](plugins/5io-dev-workflow/skills) 下所需的 `5io-*` **目录**复制到目标仓库下列位置。若方案与交接也要运行范围检查，同时复制 `5io-code-review` 目录，保持三个技能目录同级。最终路径例如 `.agents/skills/5io-plan/SKILL.md`。使用仓库复制时，可以把复制后的 Skill 提交到目标仓库，与团队共享。每个客户端任选市场或项目级安装，避免同时加载同名 Skill。
 
 | 平台 | 目标仓库目录 |
 | --- | --- |
 | [Codex](https://learn.chatgpt.com/docs/build-skills)、[Cursor](https://cursor.com/docs/skills)、[GitHub Copilot](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills)、[Gemini CLI](https://geminicli.com/docs/cli/skills/)、[OpenCode](https://opencode.ai/docs/skills/) | `.agents/skills/` |
 | [Claude Code](https://code.claude.com/docs/en/skills) | `.claude/skills/` |
 
-其他支持 Agent Skills 的工具可以使用其本地 Skill 目录。只支持普通聊天的助手也可以直接使用下面的提示词，按需提供相关仓库文件。
+其他支持 Agent Skills 的工具可以使用其本地 Skill 目录。能够读取仓库的助手也可按需读取对应 `SKILL.md` 和它引用的包内文件。
 
 ## 项目开发约定（推荐）
 
@@ -112,6 +116,10 @@ claude plugin install 5io-dev-workflow@5io-ai-tools
 | 外部和破坏性操作 | 推送、合并、删除分支或 worktree、传送仓库内容等操作须落在明确的任务授权和宿主权限内。 |
 
 安装 Skill 不会扩大文件、网络或工具权限。测试若会写入文件，先按当前任务权限判断能否执行；只读任务可列出由实现会话复跑的命令。没有 Git 时，可提供文件快照或变更清单做有限审查。无法读取仓库的助手需要用户提供材料，并明确哪些内容无法核查。
+
+## 里程碑任务文件（0.4.0）
+
+跨会话里程碑由 `5io-plan` 在使用方项目中保存版本化 JSON。每项任务带稳定 ID、状态、验收条件、证据、阻塞原因和依赖。交接时给出任务文件路径，接手者从同一文件继续更新，未来看板可直接读取 `tasks` 数组。使用 Node.js 24 运行包内 `milestone.mjs init`（从标准输入创建，拒绝覆盖）和 `check`（更新后核查）。[任务文件示例和命令](plugins/5io-dev-workflow/skills/5io-plan/SKILL.md#可交接的里程碑任务文件)。
 
 ## 市场与维护
 

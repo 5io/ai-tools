@@ -1,11 +1,11 @@
 ---
 name: 5io-code-review
-description: "Independently review a defined Git diff or pull request against a confirmed plan, repository rules, and verifiable behavior."
+description: "Independently review a Git diff, pull request, or uncommitted changes for scope drift, behavioral regressions, and missing acceptance evidence."
 ---
 
 # 独立 diff 审查
 
-只读工作树和必要的项目资料。确认基线、待审版本和实际范围。对工作区改动区分 staged、unstaged 和未跟踪文件。范围不全时报告缺口，并审查已明确的部分。
+独立审查优先在另一个只读会话运行，选能看到待审快照的 checkout 或 worktree，只交接获批依据和待审输入。只读工作树和必要的项目资料。确认基线、待审版本和实际范围。对工作区改动区分 staged、unstaged 和未跟踪文件。范围不全时报告缺口，并审查已明确的部分。
 
 1. 先做下方的范围核对，再进入行为走查。
 2. 跟读关键路径及调用方。按改动核对正常场景、失败和恢复，以及相关兼容性、权限和并发问题。
@@ -26,17 +26,19 @@ description: "Independently review a defined Git diff or pull request against a 
 
 - 实际变更是否都在允许范围，是否触及禁改或高风险路径。
 - 范围外变动是否有已确认的例外，批准状态不明时标记待确认。
-- 每条关键验收条件是否有对应变动或可说明它已满足的证据，区分漏实现和缺少验证。
+- 按原验收编号核对待审版本上的变动与证据，包括实际命令及工作目录或人工证据、结果、未验证项及原因，区分漏实现和缺少验证。
 
 最终在详细发现之前给出范围摘要，包含基线、待审版本、范围异常和待确认项。只在项目资料足以支持时判定越界。
 
-可以用随 Skill 安装的 [范围检查脚本](scripts/check-scope.mjs) 生成变更清单，使用 Node.js 和 Git。从目标仓库运行，脚本路径按 Skill 安装位置替换：
+有 Git、Node.js 和执行权限时，先运行随 Skill 安装的 [范围检查脚本](scripts/check-scope.mjs) 生成变更清单。从目标仓库运行，脚本路径按 Skill 安装位置替换：
 
 ```sh
 node /path/to/5io-code-review/scripts/check-scope.mjs --mode commits --base BASE --target TARGET --merge-base --scope-ref APPROVED_COMMIT_SHA --scope docs/scope.json
 ```
 
 对于两个明确快照省略 `--merge-base`。工作区用 `--mode staged`、`--mode unstaged` 或 `--mode worktree`，分别表示暂存区、相对暂存区的未暂存改动、相对基线的最终工作树。需要单独确认两层变更时分别运行。工作区或未暂存模式可显式加 `--include-untracked`。缺少确认范围时仍可运行，结果会标明范围未知。
+
+方案与交接可用同一脚本的 `--mode scope --scope <文件>` 单独校验范围 JSON。获批来源是 Git 时，同样加 `--scope-ref <完整提交 SHA>` 并使用仓库相对路径。
 
 范围文件使用 `allowed`、`restricted`、`highRisk` 三个路径数组。末尾带 `/` 的规则匹配根路径及其后代。使用独立提供的可信快照时，仅传 `--scope /path/to/approved-scope.json`。未提供 `allowed` 时，允许范围标为未知。JSON 中的 `scopeSource` 记录实际读取的来源。
 
@@ -50,8 +52,12 @@ node /path/to/5io-code-review/scripts/check-scope.mjs --mode commits --base BASE
 - 核心逻辑：跟到状态或数据边界，检查空输入、中途失败、重试、重复执行和恢复。按变化选择迁移、权限、并发或旧调用方兼容性。
 - 打包或配置：核对实际构建产物、运行入口与环境参数。仅看到源码测试时，把部署或运行时行为标为待验证。
 
+按项目实际采用的规则、技术栈和版本审查。有最佳实践争议时，核对适用于该版本的官方依据和已有契约。先找现有类型、边界和错误处理；保留信任边界及承担独立职责的安全、并发和数据一致性防护。新增校验、回退或重试应说明具体失败条件、责任层、失败后果和验证方式。外部写入结果不明时先查证状态；可能已生效且无幂等保护时不得盲目重试。
+
+性能改动先证明瓶颈，在可比环境、数据量和负载下比较前后，并复查既有行为和边界。无法实测时标为待验证。
+
 判断测试质量时，从可预期的回归倒推。比如需求明确包含零值记录，仅用正值样例即使通过也无法覆盖漏计。只有能说明为什么会发生、有谁受影响、如何验证的问题才列为发现。
 
 ## 回报
 
-先写可否按当前证据进入合并检查，再列「阻塞」和「建议」。发现包含引入问题的行、触发条件、用户或系统影响、修正方向和支持证据。只读审查期间需要会写文件的验证时，列出建议复跑步骤和原因。
+先写可否按当前证据进入合并检查，再列「阻塞」和「建议」。发现包含位置、适用规则或可复现场景、触发条件、实际影响、修正方向和验证方式。按本次引入或直接影响验收的问题处理；有实际影响的范围外问题可记录位置、原因和建议，另定范围。作者身份和单纯风格偏好不构成改写理由或阻塞项。只读审查期间需要会写文件的验证时，列出建议复跑步骤和原因。

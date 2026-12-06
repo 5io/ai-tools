@@ -111,8 +111,11 @@ function main() {
     },
   });
   const { repo, scope, mode, base, target } = values;
-  if (!["commits", "staged", "unstaged", "worktree"].includes(mode)) {
-    throw new Error("--mode must be commits, staged, unstaged, or worktree");
+  if (!["scope", "commits", "staged", "unstaged", "worktree"].includes(mode)) {
+    throw new Error("--mode must be scope, commits, staged, unstaged, or worktree");
+  }
+  if (mode === "scope" && (scope === undefined || base !== undefined)) {
+    throw new Error("scope mode requires --scope and does not accept --base");
   }
   if (mode === "commits" ? !base || !target : target || values["merge-base"]) {
     throw new Error("commits mode requires --base and --target; --target and --merge-base only apply to that mode");
@@ -122,7 +125,8 @@ function main() {
     throw new Error("--include-untracked requires unstaged or worktree mode");
   }
 
-  const root = git(repo, ["rev-parse", "--show-toplevel"]).replace(/\r?\n$/, "");
+  const root = mode === "scope" && values["scope-ref"] === undefined
+    ? null : git(repo, ["rev-parse", "--show-toplevel"]).replace(/\r?\n$/, "");
   const { config, scopeSource } = readScope(root, scope, values["scope-ref"]);
   if (!config || typeof config !== "object" || Array.isArray(config)) {
     throw new Error("Scope JSON must be an object");
@@ -135,6 +139,11 @@ function main() {
   const allowed = readPaths(config, "allowed");
   const restricted = readPaths(config, "restricted");
   const highRisk = readPaths(config, "highRisk");
+  if (mode === "scope") {
+    console.log(JSON.stringify({ scopeSource, hasAllowedScope: allowed !== undefined }));
+    return;
+  }
+
   const resolveCommit = (ref) => git(root, ["rev-parse", "--verify", "--end-of-options", `${ref}^{commit}`]).trim();
   const baseCommit = mode === "unstaged" ? null : resolveCommit(base ?? "HEAD");
   const targetCommit = mode === "commits" ? resolveCommit(target) : null;

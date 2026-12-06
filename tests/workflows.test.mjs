@@ -45,6 +45,28 @@ function review(repo, args, expectedStatus = 0) {
   return JSON.parse(result.stdout);
 }
 
+test("scope-only checks share the review rules for files and approved commits", (context) => {
+  const repo = fixture(context);
+  const args = ["--mode", "scope", "--scope", "scope.json"];
+  write(repo, "scope.json", JSON.stringify({ allowed: ["src/"], restricted: ["db/migrations/"] }));
+  git(repo, "add", ".");
+  git(repo, "commit", "-qm", "Approve scope");
+  const approved = git(repo, "rev-parse", "HEAD").trim();
+
+  assert.equal(review(repo, args).hasAllowedScope, true);
+  write(repo, "scope.json", JSON.stringify({ restricted: ["db/migrations/"] }));
+  assert.equal(review(repo, args).hasAllowedScope, false);
+  assert.equal(review(repo, [...args, "--scope-ref", approved]).scopeSource.commit, approved);
+  assert.equal(review(repo, [...args, "--scope-ref", approved]).hasAllowedScope, true);
+
+  for (const invalid of [{ allowed: ["../outside"] }, { unknown: [] }, { allowed: "src/" }]) {
+    write(repo, "scope.json", JSON.stringify(invalid));
+    assert.equal(run(repo, process.execPath, [scopeScript, ...args]).status, 2);
+  }
+  assert.equal(run(repo, process.execPath, [scopeScript, "--mode", "scope"]).status, 2);
+  assert.equal(run(repo, process.execPath, [scopeScript, ...args, "--target", approved]).status, 2);
+});
+
 test("scope review reports staged, unstaged, untracked and both sides of renames", (context) => {
   const repo = fixture(context);
   write(repo, "src/report.mjs", "export const total = 1;\n");
@@ -123,22 +145,24 @@ test("confirmed milestone supports handoff, root-cause regression and independen
     base,
     scope: { allowed: ["src/report.mjs", "tests/report.test.mjs"], restricted: ["src/sum.mjs"] },
     acceptance: "AC-1: zero amounts count as rows, and the total is unchanged",
-    quickCheck: ["tests/report.test.mjs"],
-    mergeCheck: ["--test", "tests/report.test.mjs"],
+    workdir: "tests",
+    quickCheck: ["report.test.mjs"],
+    mergeCheck: ["--test", "report.test.mjs"],
   };
   assert.equal(git(repo, "rev-parse", "HEAD").trim(), handoff.base);
   write(repo, "scope.json", JSON.stringify(handoff.scope));
   const testSource = readFileSync(join(repo, "tests/report.test.mjs"), "utf8");
   write(repo, "tests/report.test.mjs", testSource +
     'assert.deepEqual(report([{ amount: 0 }, { amount: 2 }]), { total: 2, count: 2 }, "AC-1");\n');
-  const before = run(repo, process.execPath, handoff.quickCheck);
+  const checkDirectory = join(repo, handoff.workdir);
+  const before = run(checkDirectory, process.execPath, handoff.quickCheck);
   assert.equal(before.status, 1);
   assert.match(before.stderr, /AC-1/);
 
   const source = readFileSync(join(repo, "src/report.mjs"), "utf8");
   assert.match(source, /count: billable.length/);
   write(repo, "src/report.mjs", source.replace("count: billable.length", "count: rows.length"));
-  const after = run(repo, process.execPath, handoff.quickCheck);
+  const after = run(checkDirectory, process.execPath, handoff.quickCheck);
   assert.equal(after.status, 0, after.stderr);
   write(repo, "src/sum.mjs", readFileSync(join(repo, "src/sum.mjs"), "utf8") + "// Unrelated change\n");
   const drift = review(repo, ["--mode", "worktree", "--base", base, "--scope", "scope.json"], 1);
@@ -154,7 +178,7 @@ test("confirmed milestone supports handoff, root-cause regression and independen
   assert.equal(result.target, target);
   assert.deepEqual(result.changes.map((change) => change.path).sort(), handoff.scope.allowed);
   assert.equal(result.changes.filter((change) => change.outside.length || change.restricted.length).length, 0);
-  const merge = run(repo, process.execPath, handoff.mergeCheck);
+  const merge = run(checkDirectory, process.execPath, handoff.mergeCheck);
   assert.equal(merge.status, 0, merge.stderr || merge.stdout);
 
   git(repo, "switch", "--detach", base);
@@ -264,4 +288,54 @@ test("scope review avoids configured filesystem monitors and worktree filters", 
     git(repo, "config", "--unset", `filter.scope-probe.${kind}`);
   }
   assert.equal(existsSync(join(repo, ".git/monitor-marker")), false);
+});
+
+test("milestone handoff preserves task IDs, exposes progress, and rejects invalid records", (context) => {
+  const repo = fixture(context);
+  const script = fileURLToPath(new URL(
+    "../plugins/5io-dev-workflow/skills/5io-plan/scripts/milestone.mjs", import.meta.url,
+  ));
+  const filename = "milestone.json";
+  const task = (id, dependsOn = []) => ({
+    id, title: id, acceptance: "Observe the expected result", status: "todo",
+    dependsOn, evidence: [], blockedReason: null,
+  });
+  const record = { version: 1, title: "Export summary", goal: "Download report", tasks: [
+    task("AC-1"), task("AC-2", ["AC-1"]),
+  ] };
+  const init = () => spawnSync(process.execPath, [script, "init", filename], {
+    cwd: repo, input: JSON.stringify(record), encoding: "utf8",
+  });
+  assert.equal(init().status, 0);
+  assert.equal(init().status, 1);
+  const check = () => run(repo, process.execPath, [script, "check", filename]);
+  const handoff = JSON.parse(readFileSync(join(repo, filename), "utf8"));
+  assert.deepEqual(handoff, record);
+  const [first, next] = handoff.tasks;
+  first.status = "done";
+  first.evidence.push("Manual check passed");
+  next.status = "blocked";
+  next.blockedReason = "Sample data unavailable";
+  write(repo, filename, JSON.stringify(handoff));
+  assert.deepEqual(JSON.parse(check().stdout), { version: 1, tasks: 2 });
+  assert.deepEqual(handoff.tasks.map(({ id, status }) => [id, status]), [
+    ["AC-1", "done"], ["AC-2", "blocked"],
+  ]);
+
+  for (const change of [
+    (data) => { data.version = 2; },
+    (data) => { data.tasks[1].id = "AC-1"; },
+    (data) => { data.tasks[0].evidence = []; },
+    (data) => { data.tasks[1].blockedReason = null; },
+    (data) => { data.tasks[1].dependsOn = ["missing"]; },
+    (data) => { data.tasks[0].dependsOn = ["AC-2"]; data.tasks[1].status = "done";
+      data.tasks[1].blockedReason = null; data.tasks[1].evidence = ["Verified"]; },
+  ]) {
+    const invalid = structuredClone(handoff);
+    change(invalid);
+    write(repo, filename, JSON.stringify(invalid));
+    assert.equal(check().status, 1);
+  }
+  write(repo, filename, "{");
+  assert.equal(check().status, 1);
 });

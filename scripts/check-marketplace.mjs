@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -28,6 +28,7 @@ for (const { name, source } of marketplace.plugins) {
   const plugin = resolve(root, source.path);
   assert.equal(plugin, pluginDirectory + sep + name);
 
+  const realPlugin = realpathSync(plugin);
   const manifest = readJson(resolve(plugin, "plugin.json"));
   assert.equal(manifest.$schema, "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json");
   assert.equal(manifest.name, name);
@@ -45,12 +46,18 @@ for (const { name, source } of marketplace.plugins) {
     assert.match(skill, /^5io-[a-z0-9-]+$/);
     assert.ok(!skillNames.has(skill), `Duplicate skill: ${skill}`);
     skillNames.add(skill);
-    const content = readFileSync(resolve(plugin, "skills", skill, "SKILL.md"), "utf8");
+    const skillDirectory = resolve(plugin, "skills", skill);
+    const content = readFileSync(resolve(skillDirectory, "SKILL.md"), "utf8");
     const header = content.match(/^---\r?\nname: ([a-z0-9-]+)\r?\ndescription: ("[^"\r\n]+")\r?\n---\r?\n/);
     assert.ok(header, `Invalid SKILL.md frontmatter: ${skill}`);
     assert.equal(header[1], skill);
     assert.ok(JSON.parse(header[2]).trim());
     assert.ok(content.slice(header[0].length).trim(), `Empty SKILL.md: ${skill}`);
+    for (const [, path] of content.matchAll(/\]\((\.{1,2}\/[^\s)#]+)(?:#[^)]*)?\)/g)) {
+      const asset = realpathSync(resolve(skillDirectory, path));
+      assert.ok(asset.startsWith(realPlugin + sep), `Skill reference escapes package: ${skill}: ${path}`);
+      assert.ok(statSync(asset).isFile(), `Skill reference is not a file: ${skill}: ${path}`);
+    }
   }
 }
 

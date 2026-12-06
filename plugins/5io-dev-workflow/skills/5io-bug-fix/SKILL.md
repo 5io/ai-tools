@@ -1,6 +1,6 @@
 ---
 name: 5io-bug-fix
-description: "Investigate a defect with an unclear cause, isolate the earliest incorrect behavior, and verify an authorized fix against the original failure."
+description: "Investigate a hard-to-reproduce defect or a performance symptom, isolate the cause, and verify an authorized fix against the original scenario."
 ---
 
 # 根因排错
@@ -8,7 +8,11 @@ description: "Investigate a defect with an unclear cause, isolate the earliest i
 1. 记录预期、实际现象、环境和最小触发条件。能复现时保留失败输出或测试。无法复现时给出观察证据、已排除假设和下一条最有区分力的检查。
 2. 从错误结果回溯到状态首次出错的边界。按证据选择对照实验、日志、调用链或提交对比。区分触发条件和根因。
 3. 只有在修复获授权时改代码。尽量在错误状态产生处修复。发现同类路径时判断是否共因，按任务范围处理。
-4. 复跑原场景和相关快测。已有测试无法捕获关键回归时补一个针对性测试。汇报证据、修复位置和未验证项。
+4. 修复后复跑原始失败场景、受影响的场景和相关快测。已有测试无法捕获关键回归时补一个针对性测试。汇报证据、修复位置和未验证项。
+
+## 性能排查
+
+先固定可复跑的版本、环境、数据规模和操作，记录采样条件、指标和波动。优先用仓库已有 profiling 工具，按症状选 CPU、内存、I/O 或渲染指标。只有低配环境是实际目标时才模拟资源受限，并标明模拟偏差。诊断阶段交付证据、瓶颈假设和验证方法；未经修复授权，保持业务代码不变。
 
 ## 选择诊断路径
 
