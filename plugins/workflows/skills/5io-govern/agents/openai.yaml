@@ -1,0 +1,5 @@
+interface:
+  display_name: "5io-govern"
+  short_description: "Check milestone evidence and project rules"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"

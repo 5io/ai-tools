@@ -1,0 +1,5 @@
+interface:
+  display_name: "5io-explore"
+  short_description: "Trace code and map the repository"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"

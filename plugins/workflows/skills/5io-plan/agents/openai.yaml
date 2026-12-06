@@ -1,0 +1,5 @@
+interface:
+  display_name: "5io-plan"
+  short_description: "Define scope, decisions, and acceptance"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"

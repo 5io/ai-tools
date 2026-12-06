@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -425,4 +425,38 @@ test("marketplace stamps one increasing version for all hosts", (context) => {
   assert.match(check().stderr, /missing\.md/);
   write(repo, "README.md", "codex plugin add stale@ai-tools\n");
   assert.match(check().stderr, /Unknown install ID/);
+});
+
+test("Codex branding references square SVGs inside the plugin and each skill", () => {
+  const plugin = fileURLToPath(new URL("../plugins/workflows/", import.meta.url));
+  const { logo, composerIcon } = JSON.parse(readFileSync(join(plugin, "plugin.json"), "utf8"))
+    .extensions["com.openai"].interface;
+
+  function checkIcon(owner, path) {
+    assert.match(path, /^\.\/assets\/[\w-]+\.svg$/);
+    const svg = readFileSync(join(owner, path), "utf8");
+    const dimensions = svg.match(/viewBox="0 0 (\d+) (\d+)"/);
+    assert.ok(dimensions, path);
+    assert.equal(dimensions[1], dimensions[2], path);
+    assert.ok(Number(dimensions[1]) >= 48, path);
+    return svg;
+  }
+
+  checkIcon(plugin, logo);
+  checkIcon(plugin, composerIcon);
+  const skills = readdirSync(join(plugin, "skills"), { withFileTypes: true }).filter((entry) => entry.isDirectory());
+  const glyphs = new Set();
+  for (const { name } of skills) {
+    const skill = join(plugin, "skills", name);
+    const yaml = readFileSync(join(skill, "agents/openai.yaml"), "utf8");
+    for (const field of ["icon_small", "icon_large"]) {
+      const path = yaml.match(new RegExp(`^  ${field}: "([^"]+)"$`, "m"))?.[1];
+      assert.ok(path, `${name}: ${field}`);
+      const svg = checkIcon(skill, path);
+      if (field === "icon_small") {
+        assert.ok(!glyphs.has(svg), `${name}: duplicate skill icon`);
+        glyphs.add(svg);
+      }
+    }
+  }
 });

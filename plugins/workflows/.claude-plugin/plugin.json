@@ -1,7 +1,7 @@
 {
   "name": "5io",
   "displayName": "5io Workflows",
-  "version": "26.1206.44002",
+  "version": "26.1206.44003",
   "description": "AI-assisted development workflows for repository exploration, planning, delegation, diff review, debugging, and maintenance. Website: https://5io.cc/ai-tools",
   "homepage": "https://5io.cc/ai-tools",
   "author": {

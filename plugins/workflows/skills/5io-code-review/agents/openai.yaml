@@ -1,0 +1,5 @@
+interface:
+  display_name: "5io-code-review"
+  short_description: "Review a diff against its baseline"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
