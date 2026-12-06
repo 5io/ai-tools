@@ -7,17 +7,24 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const pluginDirectory = resolve(root, "plugins");
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 const marketplace = readJson(resolve(root, ".agents/plugins/marketplace.json"));
-const claudeMarketplace = readJson(resolve(root, ".claude-plugin/marketplace.json"));
+const companionHosts = [".claude-plugin", ".codebuddy-plugin"];
 assert.equal(marketplace.name, "ai-tools");
 assert.equal(marketplace.interface?.displayName, "AI Tools");
 assert.ok(Array.isArray(marketplace.plugins) && marketplace.plugins.length > 0);
-assert.equal(claudeMarketplace.name, marketplace.name);
-assert.ok(claudeMarketplace.owner?.name?.trim(), "Missing Claude marketplace owner");
-assert.deepEqual(
-  claudeMarketplace.plugins.map(({ name, source }) => [name, source]).sort(),
-  marketplace.plugins.map(({ name, source }) => [name, source.path]).sort(),
-  "Marketplace plugin IDs or source paths differ",
-);
+assert.ok(marketplace.plugins.every(({ version }) => version === undefined),
+  "Define versions in plugin manifests, not marketplace entries");
+for (const host of companionHosts) {
+  const catalog = readJson(resolve(root, host, "marketplace.json"));
+  assert.ok(catalog.plugins.every(({ version }) => version === undefined),
+    "Define versions in plugin manifests, not marketplace entries");
+  assert.equal(catalog.name, marketplace.name, `Marketplace ID differs: ${host}`);
+  assert.ok(catalog.owner?.name?.trim(), `Missing marketplace owner: ${host}`);
+  assert.deepEqual(
+    catalog.plugins.map(({ name, source }) => [name, source]).sort(),
+    marketplace.plugins.map(({ name, source }) => [name, source.path]).sort(),
+    `Marketplace plugin IDs or source paths differ: ${host}`,
+  );
+}
 
 const args = process.argv.slice(2);
 assert.ok(args.length === 0 || (args.length === 1 && args[0] === "--stamp-version"),
@@ -99,8 +106,8 @@ for (const { name, source } of marketplace.plugins) {
   const realPlugin = realpathSync(plugin);
   assert.equal(dirname(realPlugin), realPluginDirectory, `Package resolves outside plugins/: ${name}`);
   const manifestPath = resolve(plugin, "plugin.json");
-  const claudePath = resolve(plugin, ".claude-plugin/plugin.json");
-  for (const path of [manifestPath, claudePath]) {
+  const companionPaths = companionHosts.map((host) => resolve(plugin, host, "plugin.json"));
+  for (const path of [manifestPath, ...companionPaths]) {
     assert.ok(realpathSync(path).startsWith(realPlugin + sep), `Manifest resolves outside its package: ${path}`);
   }
   const manifest = readJson(manifestPath);
@@ -108,20 +115,23 @@ for (const { name, source } of marketplace.plugins) {
   assert.equal(manifest.name, name);
   if (!stamp || manifest.version !== publishedBaseline) readVersion(manifest.version);
   assert.ok(manifest.description?.trim(), `Missing description: ${name}`);
-  const claudeManifest = readJson(claudePath);
-  for (const field of ["name", "version", "description"]) {
-    assert.equal(claudeManifest[field], manifest[field], `Claude plugin ${field} differs: ${name}`);
+  const website = "https://5io.cc/ai-tools";
+  const manifests = [[manifestPath, manifest]];
+  for (const path of companionPaths) {
+    const companion = readJson(path);
+    for (const field of ["name", "version", "description"]) {
+      assert.equal(companion[field], manifest[field], `Plugin ${field} differs: ${path}`);
+    }
+    assert.equal(companion.homepage, website, `Plugin homepage differs: ${path}`);
+    manifests.push([path, companion]);
   }
 
   if (stamp) {
     const nextVersion = stampVersion(manifest.version, now);
-    pending.set(manifestPath, { ...manifest, version: nextVersion });
-    pending.set(claudePath, { ...claudeManifest, version: nextVersion });
+    for (const [path, current] of manifests) pending.set(path, { ...current, version: nextVersion });
   }
 
-  const website = "https://5io.cc/ai-tools";
   assert.equal(manifest.extensions?.["com.openai"]?.interface?.websiteURL, website, `Codex website differs: ${name}`);
-  assert.equal(claudeManifest.homepage, website, `Claude homepage differs: ${name}`);
   assert.ok(manifest.description.includes(website), `Missing website in description: ${name}`);
 
   const skills = readdirSync(resolve(plugin, "skills"), { withFileTypes: true })
@@ -149,7 +159,7 @@ const readmePath = resolve(root, "README.md");
 const readme = readFileSync(readmePath, "utf8");
 checkLinks(readmePath, realpathSync(root), readme, true);
 checkLinks(resolve(root, "AGENTS.md"), realpathSync(root), undefined, true);
-for (const [, id] of readme.matchAll(/^(?:codex plugin add|claude plugin install) +(\S+)\r?$/gm)) {
+for (const [, id] of readme.matchAll(/^(?:codex plugin add|(?:claude|codebuddy) plugin install) +(\S+)\r?$/gm)) {
   assert.ok([...pluginNames].some((name) => id === `${name}@${marketplace.name}`), `Unknown install ID in README: ${id}`);
 }
 for (const [path, manifest] of pending) writeFileSync(path, JSON.stringify(manifest, null, 2) + "\n");

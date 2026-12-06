@@ -340,15 +340,16 @@ test("milestone handoff preserves task IDs, exposes progress, and rejects invali
   assert.equal(check().status, 1);
 });
 
-test("marketplace stamps one increasing version for both hosts", (context) => {
+test("marketplace stamps one increasing version for all hosts", (context) => {
   const repo = fixture(context);
   const source = fileURLToPath(new URL("../", import.meta.url));
-  for (const path of [".agents", ".claude-plugin", ".github", "plugins", "scripts", "templates", "README.md", "AGENTS.md"]) {
+  for (const path of [".agents", ".claude-plugin", ".codebuddy-plugin", ".github", "plugins", "scripts", "templates", "README.md", "AGENTS.md"]) {
     cpSync(join(source, path), join(repo, path), { recursive: true });
   }
 
   const portable = join(repo, "plugins/workflows/plugin.json");
   const claude = join(repo, "plugins/workflows/.claude-plugin/plugin.json");
+  const codebuddy = join(repo, "plugins/workflows/.codebuddy-plugin/plugin.json");
   const read = (path) => JSON.parse(readFileSync(path, "utf8"));
   const setVersion = (path, version) => writeFileSync(path, JSON.stringify({ ...read(path), version }));
   const check = (...args) => run(repo, process.execPath, ["scripts/check-marketplace.mjs", ...args]);
@@ -362,13 +363,14 @@ test("marketplace stamps one increasing version for both hosts", (context) => {
     ]);
   };
   const setBoth = (version) => {
-    for (const path of [portable, claude]) setVersion(path, version);
+    for (const path of [portable, claude, codebuddy]) setVersion(path, version);
   };
   const expectStamp = (iso, expected) => {
     const result = stampAt(iso);
     assert.equal(result.status, 0, result.stderr);
     assert.equal(read(portable).version, expected);
     assert.equal(read(claude).version, expected);
+    assert.equal(read(codebuddy).version, expected);
     assert.equal(check().status, 0);
   };
 
@@ -402,6 +404,17 @@ test("marketplace stamps one increasing version for both hosts", (context) => {
   setVersion(claude, "0.4.0");
   assert.equal(check().status, 1);
   setBoth("29.101.10101");
+  setVersion(codebuddy, "0.4.0");
+  assert.match(check().stderr, /\.codebuddy-plugin/);
+  setBoth("29.101.10101");
+
+  const codebuddyCatalog = join(repo, ".codebuddy-plugin/marketplace.json");
+  const catalog = read(codebuddyCatalog);
+  catalog.plugins[0].version = "0.4.0";
+  writeFileSync(codebuddyCatalog, JSON.stringify(catalog));
+  assert.match(check().stderr, /not marketplace entries/);
+  delete catalog.plugins[0].version;
+  writeFileSync(codebuddyCatalog, JSON.stringify(catalog));
 
   const skill = "plugins/workflows/skills/5io-plan/SKILL.md";
   const skillText = readFileSync(join(repo, skill), "utf8");

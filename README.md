@@ -37,7 +37,16 @@ Codex 可用 `$` 菜单选择技能，Claude Code 可输入 `/5io:5io-plan`。�
 | [5io-govern](plugins/workflows/skills/5io-govern/SKILL.md) | 核对里程碑或仓库的文档、验证与遗留工作 |
 
 <details>
-<summary>项目级安装和其他宿主</summary>
+<summary>WorkBuddy Code CLI、项目级安装和其他宿主</summary>
+
+**WorkBuddy Code CLI** 可从包含 [市场清单](.codebuddy-plugin/marketplace.json) 的 Git 版本安装整套技能：
+
+```sh
+codebuddy plugin marketplace add 5io/ai-tools
+codebuddy plugin install 5io@ai-tools
+```
+
+更新时运行 `codebuddy plugin marketplace update ai-tools` 和 `codebuddy plugin update 5io@ai-tools`。也可在 `/plugin` 的市场设置中开启自动刷新，再核对已安装版本。桌面端使用下表的技能导入入口。 [市场文档](https://www.codebuddy.cn/docs/cli/plugin-marketplaces)
 
 从 [技能源码](plugins/workflows/skills) 复制完整的 `5io-*` 目录。配套技能保持同级，保留脚本和参考文件。项目级安装与市场安装任选一种，避免重复加载。
 
@@ -50,12 +59,12 @@ Codex 可用 `$` 菜单选择技能，Claude Code 可输入 `/5io:5io-plan`。�
 | [OpenCode](https://opencode.ai/docs/skills) | `.opencode/skills/` 或 `.agents/skills/` |
 | [Antigravity](https://antigravity.google/docs/skills?authuser=108) | `.agents/skills/` |
 | [Kimi Code CLI](https://moonshotai.github.io/kimi-code/en/customization/skills) | Git 根目录的 `.agents/skills/` 或 `.kimi-code/skills/`，用 `/skill:5io-plan` 调用 |
-| [Grok Build](https://docs.grok.com/build/agents-window/skills) | Agents Window 用 `.agents/skills/`，终端用 [`.grok/skills/`](https://docs.grok.com/build/features/skills-plugins-marketplaces) |
+| [Grok Build](https://docs.grok.com/build/agents-window/skills) | Agents Window 用 `.agents/skills/`。按[官方说明](https://docs.grok.com/build/features/skills-plugins-marketplaces)，终端可读取 Claude Code 已注册的市场，也支持 `.grok/skills/`；此入口尚未实装 |
 | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/subsystems/skills.md) | 启用文件系统技能提供器后用 `.dsh/skills/` 或 `.agents/skills/` |
-| [WorkBuddy Code CLI](https://www.workbuddy.ai/docs/zh/cli/skills) | `.codebuddy/skills/`，用 `/skills` 查看 |
+| [WorkBuddy Code CLI](https://www.workbuddy.ai/docs/zh/cli/skills) | 市场安装，或 `.codebuddy/skills/`，用 `/skills` 查看。Git 市场安装和更新已在隔离 CLI 实测 |
 | [WorkBuddy 桌面](https://www.workbuddy.ai/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Skills) | 从「添加技能 → 上传技能」导入完整技能 [ZIP](https://open.workbuddy.cn/docs/skill)，保留 `5io-plan/SKILL.md` 这样的目录结构 |
 
-其他宿主的入口依据官方文档，尚未实装。WorkBuddy 桌面的技能 ZIP 和 Code CLI 的项目目录是各自的安装方式。导入 ZIP 后，跨技能引用仍需在客户端核验。运行包内脚本需要 Node.js 24 和执行权限，范围检查还需要 Git。
+除标明实测的宿主外，下列项目目录与桌面导入入口依据官方文档。WorkBuddy 桌面的技能 ZIP 和 Code CLI 的项目目录是各自的安装方式。导入 ZIP 后，跨技能引用仍需在客户端核验。运行包内脚本需要 Node.js 24 和执行权限，范围检查还需要 Git。
 
 </details>
 
