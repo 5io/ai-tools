@@ -1,7 +1,7 @@
 {
   "name": "ai-tools",
   "interface": {
-    "displayName": "AI Tools"
+    "displayName": "5io AI Tools"
   },
   "plugins": [
     {
