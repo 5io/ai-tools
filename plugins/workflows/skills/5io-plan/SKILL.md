@@ -1,11 +1,11 @@
 ---
 name: 5io-plan
-description: "Draft a plain-language change proposal, compare technical options, or split delivery into milestones when behavior, scope, or trade-offs need agreement."
+description: "Draft a project change proposal when the user asks for a plan or needs to agree on behavior, scope, or trade-offs. Define acceptance criteria and split delivery into milestones as needed."
 ---
 
 # 人话方案
 
-用于当前项目，包括工作流插件本身和使用方仓库。按当前项目规则先只读核对实际入口、可复用实现和验证命令。范围与验收明确的小改动可直接按用户授权进行。对有实质取舍的任务先拟定方案并与负责人确认，再落地。跨模块里程碑可把确认版存入仓库，便于后续聊天按同一版本接手。
+按当前项目规则先只读核对实际入口、可复用实现和验证命令。用户要求先给方案或任务有实质取舍时，在方案确认前保持只读。已授权且范围与验收明确的小改动可直接进行。跨模块里程碑可把确认版存入仓库，便于后续聊天按同一版本接手。
 
 方案给负责人和相关同事看。普通方案正文只放业务目标、范围与例外、需要决定的取舍和验收。Git 基线、版本、提交状态和未做清单留在交接、发布或验收记录；确实影响读者决策的证据才带入正文。用日常业务语言先说谁遇到什么问题、交付后能做什么，有决定要做时写明由谁决定。只保留有助于理解范围和取舍的实现细节，技术证据放在交付记录。按范围和风险选方案深度：
 
@@ -14,7 +14,7 @@ description: "Draft a plain-language change proposal, compare technical options,
 3. 有哪些取舍。只把会改变用户行为、数据处理或兼容性、权限或交付范围的问题交给相应负责人，附建议和理由。
 4. 怎么验收。写前置条件、操作、预期结果和已核实的测试命令。
 
-用户要求先规划时，在确认前保持只读。必要时邀请有独立上下文的审查者用真实文件核对方案，按宿主能力与授权执行。
+必要时邀请有独立上下文的审查者用真实文件核对方案，按宿主能力与授权执行。
 
 ## 选择方案深度
 

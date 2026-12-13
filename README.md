@@ -1,8 +1,8 @@
 # 5io AI Tools
 
-**5io Workflows** 帮你把复杂开发任务做清楚：先查现状和外部证据，再定方案、分工、排错、审查和验收。小改动按项目约定直接做和验证。 [官方网站](https://5io.cc/ai-tools)
+**5io Workflows** 提供七个可单独使用的开发技能。直接说你要查清什么、决定什么或验收什么，助手可按任务选用合适的技能。小改动按项目约定直接做并验证。 [官方网站](https://5io.cc/ai-tools)
 
-## 安装并试用
+## 安装
 
 **Codex**
 
@@ -18,28 +18,43 @@ claude plugin marketplace add 5io/ai-tools
 claude plugin install 5io@ai-tools
 ```
 
-在目标项目打开新会话，试一句：
+**5io AI Tools** 是市场品牌。Codex、Claude Code 和 WorkBuddy Code CLI 都用市场 ID `ai-tools`。已安装 `5io@ai-tools` 的用户无需因改名重装。
 
-> 请用 5io-plan 为报表导出失败后重试写个方案。先说用户怎么操作、部分成功时会看到什么、怎么验收。等我确认再改代码。
+若曾添加 `5io-ai-tools`，请同时检查市场和已安装插件。刷新市场后，插件仍可能登记为 `5io@5io-ai-tools`。先核对来源和安装范围，再通过宿主的插件管理功能切换。用 `claude plugin list` 或 `codebuddy plugin list` 确认只启用一份 `5io@ai-tools`。
 
-Codex 可用 `$` 菜单选择技能，Claude Code 可输入 `/5io:5io-plan`。本地试装时，在本仓库根目录把市场命令的 `5io/ai-tools` 换成 `.`（Codex）或 `./`（Claude Code）。
+本地试装时，在本仓库根目录把市场命令的 `5io/ai-tools` 换成 `.`（Codex）或 `./`（Claude Code）。
 
-## 七个技能
+## 在自己的项目里试用
 
-| 技能 | 什么时候用 |
+想让助手按项目约定选用技能并说明用途，只需将[模板末尾的「按任务选用 5io Workflows」](templates/AGENTS.md#按任务选用-5io-workflows)合并到现有的 `AGENTS.md`，保留原有规则。宿主使用其他项目指令文件时，把这一节放到它实际读取的位置。安装插件不会自动改写你的项目。
+
+在目标项目开新会话，把下面的例子换成项目里的真实功能，无需点名技能。
+
+> 报表导出失败后要能重试。先给我一份方案，说明用户怎么操作、部分成功时看到什么、怎么验收。先别改代码。
+
+1. **检查技能是否可见**。在 Codex 的 `$` 菜单里查找 `5io-plan`，或在终端运行 `claude plugin details 5io@ai-tools` 查看 Claude Code 的技能清单。能找到技能只说明宿主发现了它。
+2. **核对本次选用情况**。若助手选用了方案技能，应简短说明「我用 `5io-plan` 梳理重试规则和验收步骤」，交付时给出操作、预期结果和未验项。宿主提供调用记录时，可对照记录确认。仅凭回答像一份方案，无法判断是否调用过技能。
+
+自动匹配取决于宿主、可用技能和当前任务，项目约定也不保证每次命中。需要指定时，可在 Codex 的 `$` 菜单中选择，或在 Claude Code 输入 `/5io:5io-plan`。
+
+## 七个技能怎么选
+
+| 可选技能 | 直接这样问 |
 | --- | --- |
-| [5io-explore](plugins/workflows/skills/5io-explore/SKILL.md) | 查仓库入口、调用链和可复用代码 |
-| [5io-research](plugins/workflows/skills/5io-research/SKILL.md) | 查外部一手资料，比较技术、平台或竞品 |
-| [5io-plan](plugins/workflows/skills/5io-plan/SKILL.md) | 写可确认、可验收的方案，复杂交付拆里程碑 |
-| [5io-delegate](plugins/workflows/skills/5io-delegate/SKILL.md) | 把实现、验证或独立审查交给另一会话 |
-| [5io-bug-fix](plugins/workflows/skills/5io-bug-fix/SKILL.md) | 复现缺陷、定位根因，修复后复跑 |
-| [5io-code-review](plugins/workflows/skills/5io-code-review/SKILL.md) | 独立核对 diff 的范围、行为和验收证据 |
-| [5io-govern](plugins/workflows/skills/5io-govern/SKILL.md) | 核对里程碑或仓库的文档、验证与遗留工作 |
+| [5io-explore](plugins/workflows/skills/5io-explore/SKILL.md) | 从导出按钮到生成文件经过哪些代码？找出可以复用的部分，先只读。 |
+| [5io-research](plugins/workflows/skills/5io-research/SKILL.md) | 查官方文档，比较这两个导出库对流式写入的支持，附版本和来源。 |
+| [5io-plan](plugins/workflows/skills/5io-plan/SKILL.md) | 导出失败后怎么重试？给出行为取舍和验收步骤，先别实现。 |
+| [5io-delegate](plugins/workflows/skills/5io-delegate/SKILL.md) | 我要让另一个会话接手导出功能，帮我写清范围、基线和验证方法。 |
+| [5io-bug-fix](plugins/workflows/skills/5io-bug-fix/SKILL.md) | 导出总是少一行，帮我复现、定位原因，修好后用原样例复测。 |
+| [5io-code-review](plugins/workflows/skills/5io-code-review/SKILL.md) | 只审查这次未提交的导出改动，有哪些回归风险和漏测？给出具体位置。 |
+| [5io-govern](plugins/workflows/skills/5io-govern/SKILL.md) | 只读盘点整个项目，哪些文档已过时、哪些里程碑还缺验收证据？ |
+
+也可用「只改帮助页里这个错别字并快测」作对照。这样的小改无需启动整套流程或逐项汇报技能。
 
 <details>
 <summary>WorkBuddy Code CLI、项目级安装和其他宿主</summary>
 
-**WorkBuddy Code CLI** 可从包含 [市场清单](.codebuddy-plugin/marketplace.json) 的 Git 版本安装整套技能：
+**WorkBuddy Code CLI** 可从包含 [市场清单](.codebuddy-plugin/marketplace.json) 的 Git 版本安装整套技能。
 
 ```sh
 codebuddy plugin marketplace add 5io/ai-tools
@@ -64,7 +79,7 @@ codebuddy plugin install 5io@ai-tools
 | [WorkBuddy Code CLI](https://www.workbuddy.ai/docs/zh/cli/skills) | 市场安装，或 `.codebuddy/skills/`，用 `/skills` 查看。Git 市场安装和更新已在隔离 CLI 实测 |
 | [WorkBuddy 桌面](https://www.workbuddy.ai/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Skills) | 从「添加技能 → 上传技能」导入完整技能 [ZIP](https://open.workbuddy.cn/docs/skill)，保留 `5io-plan/SKILL.md` 这样的目录结构 |
 
-除标明实测的宿主外，下列项目目录与桌面导入入口依据官方文档。WorkBuddy 桌面的技能 ZIP 和 Code CLI 的项目目录是各自的安装方式。导入 ZIP 后，跨技能引用仍需在客户端核验。运行包内脚本需要 Node.js 24 和执行权限，范围检查还需要 Git。
+除标明实测的宿主外，上表中的项目目录与桌面导入入口依据官方文档。WorkBuddy 桌面的技能 ZIP 和 Code CLI 的项目目录是各自的安装方式。导入 ZIP 后，跨技能引用仍需在客户端核验。运行包内脚本需要 Node.js 24 和执行权限，范围检查还需要 Git。
 
 </details>
 

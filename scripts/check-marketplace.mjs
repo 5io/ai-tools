@@ -9,7 +9,7 @@ const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 const marketplace = readJson(resolve(root, ".agents/plugins/marketplace.json"));
 const companionHosts = [".claude-plugin", ".codebuddy-plugin"];
 assert.equal(marketplace.name, "ai-tools");
-assert.equal(marketplace.interface?.displayName, "AI Tools");
+assert.equal(marketplace.interface?.displayName, "5io AI Tools", "Unexpected Codex marketplace display name");
 assert.ok(Array.isArray(marketplace.plugins) && marketplace.plugins.length > 0);
 assert.ok(marketplace.plugins.every(({ version }) => version === undefined),
   "Define versions in plugin manifests, not marketplace entries");

@@ -1,6 +1,6 @@
 ---
 name: 5io-bug-fix
-description: "Investigate a hard-to-reproduce defect or a performance symptom, isolate the cause, and verify an authorized fix against the original scenario."
+description: "Diagnose a reproducible failure, intermittent bug, or performance regression. Trace the root cause and, when authorized, fix it and rerun the failing scenario."
 ---
 
 # 根因排错

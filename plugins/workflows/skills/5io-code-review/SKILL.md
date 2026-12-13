@@ -1,6 +1,6 @@
 ---
 name: 5io-code-review
-description: "Independently review a Git diff, pull request, or uncommitted changes for scope drift, behavioral regressions, and missing acceptance evidence."
+description: "Review a specific pull request, commit, diff, or uncommitted change against its baseline. Report scope drift, regressions, and missing tests with file locations."
 ---
 
 # 独立 diff 审查

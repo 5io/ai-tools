@@ -340,13 +340,42 @@ test("milestone handoff preserves task IDs, exposes progress, and rejects invali
   assert.equal(check().status, 1);
 });
 
-test("marketplace stamps one increasing version for all hosts", (context) => {
+function marketplaceFixture(context) {
   const repo = fixture(context);
   const source = fileURLToPath(new URL("../", import.meta.url));
   for (const path of [".agents", ".claude-plugin", ".codebuddy-plugin", ".github", "plugins", "scripts", "templates", "README.md", "AGENTS.md"]) {
     cpSync(join(source, path), join(repo, path), { recursive: true });
   }
+  return repo;
+}
 
+test("marketplace branding preserves the 5io@ai-tools install ID across hosts", (context) => {
+  const repo = marketplaceFixture(context);
+  const check = () => run(repo, process.execPath, ["scripts/check-marketplace.mjs"]);
+  const initial = check();
+  assert.equal(initial.status, 0, initial.stderr);
+  for (const host of [".agents/plugins", ".claude-plugin", ".codebuddy-plugin"]) {
+    const path = join(repo, host, "marketplace.json");
+    const original = readFileSync(path, "utf8");
+    const catalog = JSON.parse(original);
+    assert.equal(catalog.name, "ai-tools");
+    assert.ok(catalog.plugins.some(({ name }) => name === "5io"));
+    if (host === ".agents/plugins") {
+      assert.equal(catalog.interface.displayName, "5io AI Tools");
+      catalog.interface.displayName = "AI Tools";
+    } else {
+      catalog.name = "5io-ai-tools";
+    }
+    writeFileSync(path, JSON.stringify(catalog));
+    const result = check();
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, host === ".agents/plugins" ? /marketplace display name/ : /Marketplace ID differs/);
+    writeFileSync(path, original);
+  }
+});
+
+test("marketplace stamps one increasing version for all hosts", (context) => {
+  const repo = marketplaceFixture(context);
   const portable = join(repo, "plugins/workflows/plugin.json");
   const claude = join(repo, "plugins/workflows/.claude-plugin/plugin.json");
   const codebuddy = join(repo, "plugins/workflows/.codebuddy-plugin/plugin.json");

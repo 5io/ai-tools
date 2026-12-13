@@ -1,6 +1,6 @@
 ---
 name: 5io-delegate
-description: "Prepare or execute a bounded handoff for implementation, parallel exploration, or independent review using the host's available delegation and worktree features."
+description: "Prepare a handoff for another session or divide work among agents. Define ownership, scope, and evidence for each task and delegate only when authorized."
 ---
 
 # 任务交接

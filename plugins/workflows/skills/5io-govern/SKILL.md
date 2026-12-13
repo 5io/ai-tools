@@ -1,12 +1,14 @@
 ---
 name: 5io-govern
-description: "Audit a milestone or repository, including the workflow plugin itself, for stale guidance, duplicated rules, verification gaps, and unresolved Git branches or worktrees."
+description: "Check project-wide consistency across code, docs, and rules, or audit milestone evidence and unfinished work. A specific PR or diff belongs to 5io-code-review."
 ---
 
-# 里程碑治理
+# 项目与里程碑治理
+
+按用户要盘点的范围选取下列检查。项目整体检查以现行约定和实际入口为依据。里程碑验收以确认版方案和交付证据为依据。只审查某次改动时，可用 `5io-code-review` 核对该次 diff，无需盘点整个项目。
 
 - 以最终待验版本对照确认版方案，检查代码、功能行为和文档。沿用验收编号，按项目说明、CI、代码和版本证据选检查。按场景取证，例如 UI 实际操作、API 契约或迁移、外部业务流程、开发环境启动；保留实际结果及未验原因。对重复规则找出适合的单一来源。
-- 用只读 Git 信息盘点相关分支与 worktree。区分已合并、有未提交或未推送工作、仍在进行，以及状态待确认的项。注明依据和远端信息是否为现有缓存。
+- 涉及遗留工作时，用只读 Git 信息盘点相关分支与 worktree。区分已合并、有未提交或未推送工作、仍在进行，以及状态待确认的项。注明依据和远端信息是否为现有缓存。
 - 主动找不一致和不合理的做法。用户陈述与代码、测试或官方规则有冲突时，指出具体证据、影响和建议。授权内能证实的机械问题直接修正并复验；命名取舍、产品边界或扩大范围时，带上证据和建议请用户决定。对重复且可复现的问题，记录出现的场景、证据和改进候选。项目专属规则留在项目的规则来源，可能跨项目复用的规则在进入插件前先独立审查并试跑。
 - 按已经授权的范围修订文件。合并、移除 worktree 或删除分支前核实归属、未提交工作和合并状态，并遵守任务授权。
 
@@ -18,7 +20,7 @@ description: "Audit a milestone or repository, including the workflow plugin its
 | --- | --- | --- |
 | 项目约定 | 根目录和模块规则、方案、文档链接 | 对照入口和 CI。指向已删除文件或失效命令时记下证据 |
 | 验收记录 | 相关快测、集成检查、人工验证和交付记录 | 先找漏验的关键行为。区分命令存在、实际跑过和结果可复核 |
-| 分支与 worktree | 当前提交、上游状态、工作目录和各自的未提交改动 | 相同提交仍可能有本地改动。审查前逐个 worktree 查状态 |
+| 分支与 worktree | 当前提交、上游状态、工作目录和各自的未提交改动 | 相同提交仍可能有本地改动。逐个核对盘点范围内的 worktree |
 
 合并状态相对于明确的目标分支核验。遇到 squash 或 rebase，提交不在祖先链上时再查 PR、实际变更或其他可靠线索，保留待确认状态。没有刷新远端引用时标明证据时间与局限。
 
@@ -29,4 +31,4 @@ description: "Audit a milestone or repository, including the workflow plugin its
 - 工作项：分支、worktree、当前状态、依据与下一步。对仍有未提交、未推送或归属不明的工作标记为待处理。
 - 修订范围：可在本轮修正且已授权的项目，以及需要决定的事项。完成后复查受影响链接或命令。
 
-里程碑有任务文件时，用 [方案技能](../5io-plan/SKILL.md#可交接的里程碑任务文件) 的检查命令验证结构，再逐项核对证据和实际待验版本。结构通过只说明文件可读且依赖一致。
+里程碑有任务文件时，逐项核对证据和实际待验版本。可用 [方案技能](../5io-plan/SKILL.md#可交接的里程碑任务文件) 的检查命令验证结构。结构通过只说明文件可读且依赖一致。缺少脚本时标明结构未自动验证。

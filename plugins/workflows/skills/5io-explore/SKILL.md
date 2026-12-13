@@ -1,6 +1,6 @@
 ---
 name: 5io-explore
-description: "Read a repository to trace a feature or bug through real entry points, identify reusable code, and find relevant verification commands before proposing changes."
+description: "Trace how an existing feature works in the repository. Use for read-only questions about entry points, call paths, reusable code, or where to run relevant checks."
 ---
 
 # 只读探索
