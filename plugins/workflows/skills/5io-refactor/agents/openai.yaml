@@ -1,0 +1,6 @@
+# Generated from plugins/workflows/assets/skill-branding.json.
+interface:
+  display_name: "5io-refactor"
+  short_description: "Restructure code while preserving behavior"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"

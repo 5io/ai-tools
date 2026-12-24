@@ -1,6 +1,6 @@
 # 5io AI Tools 仓库约定
 
-- 七个技能的源码在 `plugins/workflows/skills/`。技能目录名与 `SKILL.md` 的 `name` 一致。脚本和资料随技能交付，引用用包内相对路径。安装说明见 [README](README.md)。
+- 技能源码在 `plugins/workflows/skills/`。技能目录名与 `SKILL.md` 的 `name` 一致。脚本和资料随技能交付，引用用包内相对路径。安装说明见 [README](README.md)。
 - 技能应能单独使用。缺少配套技能、工具或权限时，说明哪些检查未完成。项目路径、命令和业务规则以使用方仓库为准。
 - 保留他人的未提交改动。提交前检查差异，凭据、真实用户数据和本机配置不得进入仓库或插件包。推送、发版和修改日常客户端安装须有明确授权。
 - 在仓库根目录运行 `node scripts/check-marketplace.mjs`、`node --test tests/workflows.test.mjs` 和 `git diff --check`。修改市场条目、插件路径或清单格式时，用可用宿主的隔离配置验证安装和技能发现，记录未实测项。

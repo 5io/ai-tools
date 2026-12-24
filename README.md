@@ -1,6 +1,6 @@
 # 5io AI Tools
 
-**5io Workflows** 提供七个可单独使用的开发技能。直接说你要查清什么、决定什么或验收什么，助手可按任务选用合适的技能。小改动按项目约定直接做并验证。 [官方网站](https://5io.cc/ai-tools)
+**5io Workflows** 提供可单独使用的开发技能。直接说你要查清什么、决定什么或验收什么，助手可按任务选用合适的技能。小改动按项目约定直接做并验证。 [官方网站](https://5io.cc/ai-tools)
 
 ## 安装
 
@@ -37,7 +37,7 @@ claude plugin install 5io@ai-tools
 
 自动匹配取决于宿主、可用技能和当前任务，项目约定也不保证每次命中。需要指定时，可在 Codex 的 `$` 菜单中选择，或在 Claude Code 输入 `/5io:5io-plan`。
 
-## 七个技能怎么选
+## 技能怎么选
 
 | 可选技能 | 直接这样问 |
 | --- | --- |
@@ -46,10 +46,13 @@ claude plugin install 5io@ai-tools
 | [5io-plan](plugins/workflows/skills/5io-plan/SKILL.md) | 导出失败后怎么重试？给出行为取舍和验收步骤，先别实现。 |
 | [5io-delegate](plugins/workflows/skills/5io-delegate/SKILL.md) | 我要让另一个会话接手导出功能，帮我写清范围、基线和验证方法。 |
 | [5io-bug-fix](plugins/workflows/skills/5io-bug-fix/SKILL.md) | 导出总是少一行，帮我复现、定位原因，修好后用原样例复测。 |
+| [5io-refactor](plugins/workflows/skills/5io-refactor/SKILL.md) | 把导出模块拆清楚，保持现有接口和结果，再用同一批样本对比。 |
 | [5io-code-review](plugins/workflows/skills/5io-code-review/SKILL.md) | 只审查这次未提交的导出改动，有哪些回归风险和漏测？给出具体位置。 |
 | [5io-govern](plugins/workflows/skills/5io-govern/SKILL.md) | 只读盘点整个项目，哪些文档已过时、哪些里程碑还缺验收证据？ |
 
-也可用「只改帮助页里这个错别字并快测」作对照。这样的小改无需启动整套流程或逐项汇报技能。
+跨模块任务可以从探索或调研开始，明确方案与验收，再按需交接。实施时按任务选择排错、等价重构或常规开发，完成后按风险审查和验证，阶段结束时再盘点遗留问题。只改帮助页错别字之类的小改，直接改完跑相关检查即可。
+
+等价重构及按风险分层验证的做法参考 [oil-dev-skills](https://github.com/oil-oil/oil-dev-skills)。
 
 <details>
 <summary>WorkBuddy Code CLI、项目级安装和其他宿主</summary>
