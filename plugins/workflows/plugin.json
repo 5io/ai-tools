@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "5io",
-  "version": "26.1225.45901",
+  "version": "26.1225.45902",
   "description": "Development workflows for exploring code, research, planning, implementation, debugging, refactoring, review, handoff and project audits. 按需求选择开发流程，支持中文及英文。 Website: https://5io.cc/ai-tools",
   "repository": "https://github.com/5io/ai-tools",
   "license": "MIT",
