@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { devNull, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isolatedGitConfig } from "./git-config.mjs";
 
 export const scopeScript = fileURLToPath(new URL(
   "../plugins/workflows/skills/5io-code-review/scripts/check-scope.mjs", import.meta.url,
@@ -12,8 +13,9 @@ export const scopeScript = fileURLToPath(new URL(
 // Git hooks can export absolute paths to the caller's repository and index.
 // Keep those and the user's Git configuration out of every fixture subprocess.
 const fixtureEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)));
-fixtureEnv.GIT_CONFIG_NOSYSTEM = "1";
-fixtureEnv.GIT_CONFIG_GLOBAL = devNull;
+const configDir = mkdtempSync(join(tmpdir(), "5io-git-"));
+process.once("exit", () => rmSync(configDir, { recursive: true, force: true }));
+Object.assign(fixtureEnv, isolatedGitConfig(configDir));
 
 export function run(cwd, file, args, { env, input } = {}) {
   const result = spawnSync(file, args, { cwd, input, encoding: "utf8", env: { ...fixtureEnv, ...env } });

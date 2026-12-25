@@ -11,6 +11,31 @@ import "./guidance.mjs";
 import "./routing/checks.mjs";
 import "./release.mjs";
 
+test("fixture Git reads an empty regular config instead of a device or caller settings", (context) => {
+  const outer = fixture(context);
+  const config = "[fixture]\n\tfromCaller = true\n";
+  write(outer, ".gitconfig", config);
+  write(outer, "git/config", config);
+  write(outer, "caller.config", config);
+  const probe = `
+    import assert from "node:assert/strict";
+    import { statSync } from "node:fs";
+    import { isAbsolute } from "node:path";
+    import { git, run } from "${new URL("./helpers.mjs", import.meta.url)}";
+    const file = run(".", process.execPath, ["-p", "process.env.GIT_CONFIG_GLOBAL"]).stdout.trim();
+    assert.ok(isAbsolute(file) && statSync(file).isFile(), "Git needs a regular config file");
+    assert.equal(git(".", "config", "--global", "--list"), "");
+    assert.equal(run(".", "git", ["config", "--get", "fixture.fromCaller"]).status, 1);
+  `;
+  const result = run(outer, process.execPath, ["--input-type=module", "--eval", probe], {
+    env: {
+      HOME: outer, USERPROFILE: outer, XDG_CONFIG_HOME: outer,
+      GIT_CONFIG_GLOBAL: join(outer, "caller.config"), GIT_CONFIG_SYSTEM: join(outer, "caller.config"),
+    },
+  });
+  assert.equal(result.status, 0, result.stderr);
+});
+
 test("fixture commands leave the invoking Git hook's repository and index intact", (context) => {
   const outer = fixture(context);
   git(outer, "config", "user.name", "Outer repository");

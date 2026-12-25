@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { chmodSync, cpSync, existsSync, mkdtempSync, readFileSync } from "node:fs";
-import { devNull } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { isolatedGitConfig } from "./git-config.mjs";
 import { fixture, git, run, write } from "./helpers.mjs";
 import "./github-release.mjs";
 
@@ -116,7 +116,7 @@ switch (args[1]) {
       env: {
         PATH: join(root, "bin") + ":" + process.env.PATH, HOME: root,
         LANG: process.platform === "darwin" ? "en_US.UTF-8" : "C.UTF-8",
-        GIT_ALLOW_PROTOCOL: "file", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: devNull,
+        GIT_ALLOW_PROTOCOL: "file", ...isolatedGitConfig(temp),
         GITHUB_EVENT_NAME: "workflow_dispatch", GITHUB_REF: "refs/heads/main",
         GITHUB_REPOSITORY: "example/test", GITHUB_SHA: sha,
         GITHUB_OUTPUT: output, RUNNER_TEMP: temp, ...env,

@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { cpSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { devNull, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { isolatedGitConfig } from "../git-config.mjs";
 
 const source = fileURLToPath(new URL("../../", import.meta.url));
 const hosts = ["codex", "claude"];
@@ -61,7 +62,7 @@ function verify(host, root) {
     PATH: process.env.PATH, SystemRoot: process.env.SystemRoot,
     HOME: home, USERPROFILE: home, TMPDIR: root, TEMP: root, TMP: root,
     CODEX_HOME: join(home, ".codex"), CLAUDE_CONFIG_DIR: join(home, ".claude"),
-    GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: devNull, GIT_TERMINAL_PROMPT: "0",
+    ...isolatedGitConfig(root), GIT_TERMINAL_PROMPT: "0",
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1", DISABLE_AUTOUPDATER: "1",
     HTTP_PROXY: proxy, HTTPS_PROXY: proxy, ALL_PROXY: proxy, NO_COLOR: "1",
   };
