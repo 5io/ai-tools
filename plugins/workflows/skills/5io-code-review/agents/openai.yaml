@@ -4,3 +4,5 @@ interface:
   short_description: "Review a diff against its baseline"
   icon_small: "./assets/icon.svg"
   icon_large: "./assets/icon.svg"
+policy:
+  allow_implicit_invocation: true

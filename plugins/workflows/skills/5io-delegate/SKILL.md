@@ -1,11 +1,11 @@
 ---
 name: 5io-delegate
-description: "Prepare a handoff for another session or divide work among agents. Define ownership, scope, and evidence for each task and delegate only when authorized."
+description: "写交接单、让另一会话接手或分配并行任务，明确归属和验证证据。Prepare a handoff or delegate work. 只拆交付阶段用 plan。"
 ---
 
 # 任务交接
 
-交接单包括目标、方案路径及版本、基线、改动边界、必复用入口、验收场景和要求回报的证据。不确定项标记为待核实。
+只要求写交接单时，在对话里提供可复制的内容后停止，不自动启动其他会话或发送资料。交接单包括目标、方案路径及版本、基线、改动边界、必复用入口、验收场景和要求回报的证据。不确定项标记为待核实。只传接手者必需的脱敏材料。
 
 - 实现任务需要共享仓库时，先确认接收方能看到方案和目标快照。并行写入分配独立 worktree 和清晰的路径责任。
 - 探索和审查任务使用只读契约。独立审查交接方案、基线与 diff，省略原实现过程中的说服性说明。

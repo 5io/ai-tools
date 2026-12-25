@@ -1,9 +1,11 @@
 ---
 name: 5io-explore
-description: "Trace how an existing feature works in the repository. Use for read-only questions about entry points, call paths, reusable code, or where to run relevant checks."
+description: "查仓内实现、入口、调用链、复用点或项目能力，只读回答。Trace existing code and project conventions. 外部资料对比用 research，具体故障定位用 bug-fix。"
 ---
 
 # 只读探索
+
+先按本次问题确定需要的证据。项目已有更具体的查询流程时优先采用。只读解释到能回答为止，不因发现可改进点自动进入实施。
 
 1. 阅读适用的仓库约定，由实际入口向下跟到关键状态或数据边界。按任务范围取证。
 2. 查找同类实现、调用方和测试。区分已确认可复用的实现与需要验证的候选项。
@@ -11,6 +13,12 @@ description: "Trace how an existing feature works in the repository. Use for rea
 4. 交付关键路径、复用点、影响范围、验证入口和待核实事项。给关键结论附文件和行号。
 
 保持只读。并行探索只有在可拆成独立问题、且宿主及用户授权允许时才使用。
+
+## 找到项目入口
+
+优先复用当前会话已知的仓库约定、模块规则、技能和有效证据。需要排障经验时查项目知识索引，再回到当前版本核对。不要为单个符号查询加载整套规则。
+
+陌生项目或用户询问可用能力时，可从目标项目运行 `node <技能目录>/scripts/project-discovery.mjs`，或加 `--repo <项目根目录>`。[发现脚本](scripts/project-discovery.mjs) 只列线索。核对宿主实际提供的技能和工具，使用外部连接前另查权限。没有 Node、脚本或约定目录时，直接查项目说明、依赖清单、CI 和源码即可。不要执行未核实的项目脚本、读取凭据或自动创建配置。
 
 ## 按问题选择深度
 

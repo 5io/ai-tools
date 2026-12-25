@@ -1,9 +1,11 @@
 ---
 name: 5io-refactor
-description: "Use when the user authorizes a behavior-preserving refactor, such as splitting files or modules, simplifying internals, or removing duplication. Use 5io-plan for planning only and 5io-code-review to review existing changes."
+description: "在保持行为和接口不变的前提下重构、拆分模块、去重或简化实现。Refactor without changing behavior. 只要重构方案用 plan，修复错误用 bug-fix。"
 ---
 
 # 等价重构
+
+先区分“给重构建议”和“直接重构”。只要建议时只读交付范围、拆分顺序及对照方法。实施时遵循项目已有边界和生成流程，保留工作区中他人改动。用户还要求改变行为时，把功能变化和等价整理分开验证。
 
 1. 从实际入口追到调用方，明确要改善的结构和必须保留的外部行为。按实际影响核对输入输出、错误、副作用、数据兼容性及调用顺序。先用现有测试或代表样本记录改动前的表现，有关键覆盖缺口时补一个守住行为的用例。
 2. 按边界拆成能单独验证的小步。纯搬移尽量单独完成，核对引用、注册和构建入口。内部重写要解释等价依据，发现旧缺陷时单独记录。需要改变接口、数据或用户行为时，先说明取舍并确认范围。

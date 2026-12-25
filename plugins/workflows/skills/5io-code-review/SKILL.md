@@ -1,9 +1,14 @@
 ---
 name: 5io-code-review
-description: "Review a specific pull request, commit, diff, or uncommitted change against its baseline. Report scope drift, regressions, and missing tests with file locations."
+description: "审查具体 PR、MR、提交、分支差异、未提交改动或增量复审，找回归和漏测。Review a diff against its baseline. 全仓或 main 当前快照的整体审查用 govern。"
 ---
 
 # 独立 diff 审查
+
+只审查时不切换分支、不改文件、不发布评论，不要求用户选择内部审查方式。优先看用户指定的审查对象。
+
+- “整体 review main”且未指定差异时，按 [全项目审查](../5io-govern/SKILL.md) 核对目标快照。只有本技能时，从该快照的入口走查调用链、异常路径和测试，按影响列出问题、位置和证据。交付后停止，跳过下方的差异检查。
+- “相对 main 的改动”、指定提交或工作区差异按下方流程核对。没有范围文件或 Node.js 时，仍可用已有的 Git 信息和 diff 走查，标明无法核实的范围。
 
 低风险改动可在当前会话核对。高风险、难回退或用户要求独立把关的改动，获授权后优先在独立只读会话审查，选能看到待审快照的 checkout 或 worktree，只交接获批依据和待审输入。无法执行独立审查时，说明实际检查范围和缺口。只读工作树和必要的项目资料。确认基线、待审版本和实际范围。对工作区改动区分 staged、unstaged 和未跟踪文件。范围不全时报告缺口，并审查已明确的部分。
 
@@ -12,7 +17,7 @@ description: "Review a specific pull request, commit, diff, or uncommitted chang
 3. 检查重复实现和实际运行成本。检查相关测试是否能捕捉这次改动会引入的回归。
 4. 给出结论和发现。每条写文件与行号、触发条件、影响及修正方向，分为阻塞和建议。标明实际检查过的范围、已有证据和仍需复跑的场景。
 
-发现需要产品决定的取舍时单列。只报告有证据的问题。
+将可确认缺陷、漏测和优化建议分开，发现需要产品决定的取舍时单列。用户下一轮要求修复时，沿用已确认的问题、位置、复现场景和仍有效的限制，改按修复任务处理。
 
 ## 锁定审查对象
 
@@ -37,11 +42,15 @@ description: "Review a specific pull request, commit, diff, or uncommitted chang
 node /path/to/5io-code-review/scripts/check-scope.mjs --mode commits --base BASE --target TARGET --merge-base --scope-ref APPROVED_COMMIT_SHA --scope docs/scope.json
 ```
 
-对于两个明确快照省略 `--merge-base`。工作区用 `--mode staged`、`--mode unstaged` 或 `--mode worktree`，分别表示暂存区、相对暂存区的未暂存改动、相对基线的最终工作树。需要单独确认两层变更时分别运行。工作区或未暂存模式可显式加 `--include-untracked`。缺少确认范围时仍可运行，结果会标明范围未知。
+从其他仓库或 Git hook 指定目标时，用 `--repo <目录>` 隔离调用方的仓库和索引环境变量。在当前仓库的 hook 中要审查本次提交的临时索引时，省略 `--repo`。
+
+- 提交对比用 `--mode commits`。对于两个明确快照省略 `--merge-base`。没有共同祖先或存在多个最佳共同祖先时，`--merge-base` 会中止检查，需确认比较依据后再指定两个快照。
+- 工作区用 `--mode staged`、`--mode unstaged` 或 `--mode worktree`，分别表示暂存区、相对暂存区的未暂存改动、相对基线的最终工作树。首次提交前，`staged` 和 `worktree` 默认以空树为基线。显式指定的 `--base` 必须能解析为提交。
+- 需要单独确认两层变更时分别运行。工作区或未暂存模式可显式加 `--include-untracked`。若 Git 枚举未跟踪文件时报告警告，保留已发现的变更并将 `includesUntracked` 标为 `false`，按检查未完成处理。
 
 方案与交接可用同一脚本的 `--mode scope --scope <文件>` 单独校验范围 JSON。获批来源是 Git 时，同样加 `--scope-ref <完整提交 SHA>` 并使用仓库相对路径。
 
-范围文件使用 `allowed`、`restricted`、`highRisk` 三个路径数组。末尾带 `/` 的规则匹配根路径及其后代。使用独立提供的可信快照时，仅传 `--scope /path/to/approved-scope.json`。未提供 `allowed` 时，允许范围标为未知。JSON 中的 `scopeSource` 记录实际读取的来源。
+范围文件采用 UTF-8 JSON，可带 BOM，编码无效时检查失败。使用 `allowed`、`restricted`、`highRisk` 三个路径数组。末尾带 `/` 的规则匹配根路径及其后代。使用独立提供的可信快照时，仅传 `--scope /path/to/approved-scope.json`。未提供范围文件或 `allowed` 时，允许范围标为未知。JSON 中的 `scopeSource` 记录实际读取的来源。
 
 退出码 `0` 表示未检出越界或禁改命中，`1` 表示命中，`2` 表示检查未完成。脚本禁用 Git fsmonitor。工作树和未暂存模式会用 `unchecked` 列出受 `assume-unchanged` 或 `skip-worktree` 影响而未核对的路径。如果 Git 配置的 `clean` 或 `process` 过滤器可用于跟踪文件，这些模式会拒绝执行工作树 diff，并用 `filteredPaths` 列出相关路径。可改用提交或暂存区模式，并说明未覆盖的工作树改动。子模块引用变化会列出，子模块内部的未提交改动要进入子模块另查。
 

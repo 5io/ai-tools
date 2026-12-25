@@ -4,3 +4,5 @@ interface:
   short_description: "Hand off a bounded task with evidence"
   icon_small: "./assets/icon.svg"
   icon_large: "./assets/icon.svg"
+policy:
+  allow_implicit_invocation: true
