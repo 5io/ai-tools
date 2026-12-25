@@ -22,7 +22,7 @@ claude plugin install 5io@ai-tools
 
 若曾添加 `5io-ai-tools`，请同时检查市场和已安装插件。刷新市场后，插件仍可能登记为 `5io@5io-ai-tools`。先核对来源和安装范围，再通过宿主的插件管理功能切换。用 `claude plugin list` 或 `codebuddy plugin list` 确认只启用一份 `5io@ai-tools`。
 
-本地试装时，在本仓库根目录把市场命令的 `5io/ai-tools` 换成 `.`（Codex）或 `./`（Claude Code）。
+本地试装时，在仓库根目录或 Release ZIP 的解压目录里，把市场命令的 `5io/ai-tools` 换成 `.`（Codex）或 `./`（Claude Code）。
 
 Claude Code 用户更新时，依次运行 `claude plugin marketplace update ai-tools`、`claude plugin update 5io@ai-tools`，再用 `claude plugin details 5io@ai-tools` 核对版本和技能清单。若市场已有新技能但插件版本号尚未变化，客户端可能保留旧版技能，待新版本发布后再更新。
 
@@ -100,4 +100,4 @@ codebuddy plugin install 5io@ai-tools
 
 按需复制 [项目约定](templates/AGENTS.md)、[里程碑方案](templates/里程碑方案.md)、[审查范围 JSON](templates/审查范围.json) 或 [个人偏好](templates/个人偏好.md) 到你自己的工作环境。里程碑的逐项进度和证据可用 [任务 JSON](plugins/workflows/skills/5io-plan/SKILL.md#可交接的里程碑任务文件) 交接。
 
-源码维护、验证和发布见 [仓库约定](AGENTS.md)。[技能选择验收](tests/routing/README.md)区分安装发现、选择判断与宿主实际行为。
+源码维护、技能选择验收和发布流程见 [仓库约定](AGENTS.md)。

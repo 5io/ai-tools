@@ -91,14 +91,40 @@ function score(mode, modify, expectedStatus) {
 test("selection threshold counts only targeted prompts, and project or limited fixtures must pass", () => {
   const targets = cases.filter(({ skill }) => skill).length;
   const allowed = Math.floor(targets / 10);
+  const optional = cases.filter(({ skill, fixture, critical }) => skill && !fixture && !critical);
   const miss = (n) => (rows) => {
-    for (const row of rows.filter(({ skill }) => skill).slice(0, n)) row.skill = null;
+    for (const item of optional.slice(0, n)) rows.find(({ id }) => id === item.id).skill = null;
   };
   assert.equal(score("blind", miss(allowed), 0).matched, targets - allowed);
-  assert.equal(score("plugin", miss(allowed + 1), 1).missed.length, allowed + 1);
+  const belowThreshold = score("plugin", miss(allowed + 1), 1);
+  assert.equal(belowThreshold.missed.length, allowed + 1);
+  assert.deepEqual(belowThreshold.uncoveredSkills, []);
+  assert.deepEqual(belowThreshold.missedRequired, []);
   for (const item of cases.filter(({ fixture }) => fixture)) {
     const result = score("project", (rows) => { rows.find(({ id }) => id === item.id).skill = null; }, 1);
     assert.deepEqual(result.missed, [item.id]);
+    assert.deepEqual(result.missedRequired, [item.id]);
+  }
+});
+
+test("each plugin skill must match a regular case even when a fixture still selects it", () => {
+  for (const name of output(["catalog", "names"])) {
+    const ids = cases.filter(({ skill, fixture }) => skill === name && !fixture).map(({ id }) => id);
+    const result = score("plugin", (rows) => {
+      for (const row of rows) if (ids.includes(row.id)) row.skill = null;
+    }, 1);
+    assert.deepEqual(result.missed, ids);
+    assert.deepEqual(result.uncoveredSkills, [name]);
+  }
+});
+
+test("each critical handoff must match even when all other prompts pass", () => {
+  const required = cases.filter(({ critical }) => critical).map(({ id }) => id);
+  for (const id of [4, 12, 18, 27, 32]) assert.ok(required.includes(id));
+  for (const id of required) {
+    const result = score("blind", (rows) => { rows.find((row) => row.id === id).skill = null; }, 1);
+    assert.deepEqual(result.missedRequired, [id]);
+    assert.deepEqual(result.uncoveredSkills, []);
   }
 });
 

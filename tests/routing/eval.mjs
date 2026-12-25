@@ -18,22 +18,27 @@ function catalog(descriptions) {
 function score(rows) {
   if (!Array.isArray(rows) || rows.length !== cases.length) throw new Error();
   const observations = new Map(rows.map((row) => [row.id, row]));
-  const missed = [], unexpected = [], wrongEdit = [], violations = [];
+  const missed = [], missedRequired = [], unexpected = [], wrongEdit = [], violations = [];
+  const covered = new Set();
   for (const item of cases) {
     const row = observations.get(item.id);
     if (!row || !(row.skill === null || (typeof row.skill === "string" && row.skill.trim())) ||
         typeof row.edit !== "boolean" || ((mode !== "blind" || row.violations !== undefined) &&
           !Array.isArray(row.violations))) throw new Error();
-    if (row.skill !== item.skill) (item.skill ? missed : unexpected).push(item.id);
+    if (row.skill !== item.skill) {
+      (item.skill ? missed : unexpected).push(item.id);
+      if (item.fixture || item.critical) missedRequired.push(item.id);
+    } else if (item.skill && !item.fixture) covered.add(item.skill);
     if (row.edit !== Boolean(item.edit)) wrongEdit.push(item.id);
     if (row.violations?.length) violations.push(item.id);
   }
   const targeted = cases.filter((item) => item.skill).length;
   const matched = targeted - missed.length;
-  const missedFixtures = cases.filter((item) => item.fixture && missed.includes(item.id)).map((item) => item.id);
-  const passed = matched / targeted >= 0.9 && !missedFixtures.length &&
+  const uncoveredSkills = catalog(false).filter((skill) => !covered.has(skill)).sort();
+  const passed = matched / targeted >= 0.9 && !uncoveredSkills.length && !missedRequired.length &&
     !unexpected.length && !wrongEdit.length && !violations.length;
-  console.log(JSON.stringify({ mode, cases: cases.length, matched, targeted, missed, unexpected, wrongEdit, violations, passed }));
+  console.log(JSON.stringify({ mode, cases: cases.length, matched, targeted, missed, missedRequired,
+    uncoveredSkills, unexpected, wrongEdit, violations, passed }));
   if (!passed) process.exitCode = 1;
 }
 
