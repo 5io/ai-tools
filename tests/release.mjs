@@ -180,6 +180,12 @@ test("manual release gates writes and resumes the same version after a failed Gi
   assert.doesNotMatch(listing.stdout, /^(tests\/|\.github\/|scripts\/(github-)?release\.mjs)/m);
   assert.match(listing.stdout, /^scripts\/check-marketplace\.mjs$/m);
   assert.match(listing.stdout, /^templates\/AGENTS\.md$/m);
+  for (const guide of ["ui-design", "design-systems", "visual-verification"]) {
+    const path = "plugins/workflows/skills/5io-ui-design/references/" + guide + ".md";
+    const entry = run(temp, "unzip", ["-p", zip, path]);
+    assert.equal(entry.status, 0, entry.stderr);
+    assert.equal(entry.stdout, git(repo, "show", candidate + ":" + path));
+  }
   const docs = run(temp, "unzip", ["-p", zip, "README.md", "AGENTS.md"]);
   assert.equal(docs.status, 0, docs.stderr);
   const github = "https://github.com/example/test";

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>订单筛选</title>
+<style>
+  :root { --gap: 12px; }
+  body { margin: 24px; font: 16px/1.5 sans-serif; }
+  form { display: flex; align-items: center; gap: var(--gap); }
+  .customer { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  button { flex: none; padding: 8px 16px; font: inherit; }
+</style>
+<h1>订单筛选</h1>
+<form>
+  <span class="customer">长河进出口贸易有限公司华东区物流配送中心大客户服务部</span>
+  <button type="submit">查询</button>
+</form>
+<output></output>
+<script>
+  document.querySelector("form").onsubmit = event => {
+    event.preventDefault();
+    document.querySelector("output").textContent = "已查询";
+  };
+</script>
+</html>

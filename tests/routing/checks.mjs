@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { cpSync, existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { fixture, run } from "../helpers.mjs";
@@ -15,12 +15,12 @@ function output(args) {
   return JSON.parse(result.stdout);
 }
 
-test("all nine skills allow automatic use without a project template or hook", () => {
+test("all nine workflows and the independent UI skill allow automatic use without a project template or hook", () => {
   const catalog = output(["catalog", "metadata"]);
   const names = catalog.map(({ name }) => name).sort();
   assert.equal(new Set(catalog.map(({ description }) => description)).size, names.length);
   assert.deepEqual(names, ["bug-fix", "code-review", "delegate", "explore", "govern", "implement",
-    "plan", "refactor", "research"].map((name) => "5io-" + name));
+    "plan", "refactor", "research", "ui-design"].map((name) => "5io-" + name));
   assert.deepEqual(output(["catalog", "names"]).sort(), names);
   for (const { name, description } of catalog) {
     assert.match(description, /\p{Script=Han}/u, name);
@@ -52,6 +52,29 @@ test("each packaged skill keeps its own resources when installed without compani
     assert.equal(report.skills, 1);
     for (const warning of report.warnings) assert.match(warning, /unavailable companion skill/);
   }
+});
+
+test("only the independent UI skill owns and loads design and verification resources", () => {
+  const guides = join(plugin, "skills/5io-ui-design/references");
+  for (const name of output(["catalog", "names"])) {
+    const dir = join(plugin, "skills", name);
+    const entry = readFileSync(join(dir, "SKILL.md"), "utf8");
+    if (name !== "5io-ui-design") {
+      assert.doesNotMatch(entry, /5io-ui-design|ui-design\.md|design-systems\.md|visual-verification\.md|DESIGN\.md/, name);
+      continue;
+    }
+    const links = [...entry.matchAll(/\]\(([^)]+\.md)\)/g)].map(([, path]) => resolve(dir, path));
+    for (const id of ["ui-design", "design-systems", "visual-verification"]) {
+      assert.ok(links.includes(join(guides, id + ".md")), id);
+      assert.ok(!existsSync(join(plugin, "skills/5io-implement/references", id + ".md")));
+    }
+  }
+  const design = readFileSync(join(guides, "ui-design.md"), "utf8");
+  assert.ok(design.includes("](design-systems.md)") && design.includes("](visual-verification.md)"));
+  const links = readFileSync(join(guides, "design-systems.md"), "utf8").matchAll(/\]\((https:\/\/[^)]+)\)/g);
+  const hosts = new Set([...links].map(([, url]) => new URL(url).hostname));
+  for (const host of ["developer.apple.com", "m3.material.io", "fluent2.microsoft.design",
+    "carbondesignsystem.com", "atlassian.design", "ant.design"]) assert.ok(hosts.has(host), host);
 });
 
 test("blind prompts hide the answer key and cover each skill, handoffs, exclusions and fallbacks", () => {

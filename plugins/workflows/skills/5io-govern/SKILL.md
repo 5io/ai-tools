@@ -1,6 +1,6 @@
 ---
 name: 5io-govern
-description: "整体 review 当前项目或某个分支的完整代码，找优化点、过期文档、遗留工作或里程碑验收缺口。Audit a whole repository or milestone. 特定变更用 code-review。"
+description: "整体 review 仓库或 main 的当前快照，盘点代码和文档的优化点、遗留工作或里程碑验收缺口。Audit an entire repository, stale guidance or milestone evidence. 分支相对 main 的差异用 code-review。"
 ---
 
 # 项目与里程碑治理

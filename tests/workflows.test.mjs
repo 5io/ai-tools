@@ -9,6 +9,13 @@ import "./marketplace.mjs";
 import "./discovery.mjs";
 import "./guidance.mjs";
 import "./routing/checks.mjs";
+import "./routing/scenarios.test.mjs";
+import "./routing/evidence.test.mjs";
+import "./routing/live.test.mjs";
+import "./routing/verify-ui.test.mjs";
+import "./routing/collect.test.mjs";
+import "./routing/preview.test.mjs";
+import "./routing/browser.test.mjs";
 import "./release.mjs";
 
 test("fixture Git reads an empty regular config instead of a device or caller settings", (context) => {

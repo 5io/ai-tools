@@ -1,6 +1,8 @@
 # 5io AI Tools
 
-**5io Workflows** 提供 9 个可单独使用的开发技能。安装后直接描述目标，支持自动选用技能的宿主会按任务判断用哪个流程。小改动按项目约定直接做并验证。 [官方网站](https://5io.cc/ai-tools)
+**5io Workflows** 为 Codex、Claude Code 和 WorkBuddy Code CLI 提供 9 个通用开发技能和 1 个按需使用的界面设计与视觉验证技能。
+
+安装后在目标项目开新会话，直接描述想做的事。支持自动选用技能的宿主会根据当前请求和上文判断该用哪个技能。无需复制模板、配置 Hook 或记住技能名。[官方网站](https://5io.cc/ai-tools)
 
 ## 安装
 
@@ -18,27 +20,46 @@ claude plugin marketplace add 5io/ai-tools
 claude plugin install 5io@ai-tools
 ```
 
-**5io AI Tools** 是市场品牌。Codex、Claude Code 和 WorkBuddy Code CLI 都用市场 ID `ai-tools`。已安装 `5io@ai-tools` 的用户无需因改名重装。
-
-若曾添加 `5io-ai-tools`，请同时检查市场和已安装插件。刷新市场后，插件仍可能登记为 `5io@5io-ai-tools`。先核对来源和安装范围，再通过宿主的插件管理功能切换。用 `claude plugin list` 或 `codebuddy plugin list` 确认只启用一份 `5io@ai-tools`。
-
-本地试装时，在仓库根目录或 Release ZIP 的解压目录里，把市场命令的 `5io/ai-tools` 换成 `.`（Codex）或 `./`（Claude Code）。
-
-Claude Code 用户更新时，依次运行 `claude plugin marketplace update ai-tools`、`claude plugin update 5io@ai-tools`，再用 `claude plugin details 5io@ai-tools` 核对版本和技能清单。若市场已有新技能但插件版本号尚未变化，客户端可能保留旧版技能，待新版本发布后再更新。
+WorkBuddy Code CLI 和其他宿主的安装方法见下方折叠说明。本地试装时，在仓库根目录或 Release ZIP 的解压目录里，把市场命令的 `5io/ai-tools` 换成 `.`（Codex）或 `./`（Claude Code）。
 
 ## 在自己的项目里试用
 
-**安装后在目标项目开新会话即可。** 无需复制模板、启用 Hook 或点名技能。安装不会改写项目。可以把下面的例子换成项目里的真实功能。
+例如，在同一会话里先讨论方案，确认后再动手。
 
 > 报表导出失败后要能重试。先给我一份方案，说明用户怎么操作、部分成功时看到什么、怎么验收。先别改代码。
 
-这一轮应只读给出方案。确认方案后，可以在同一会话继续。
-
 > 按刚才确定的方案实现，补回归测试，先不要提交和发版。
 
-助手应沿用前面的决定和限制，进行实现和验证。项目有更贴合任务的专用流程时，优先采用项目流程。没有配套技能或执行工具时，可以继续独立完成的部分，未验项会单列。
+第一轮应只读给出方案，第二轮应沿用已确认的行为和验收条件，实现并验证。中途说「先停一下，比较两种交互方案」，助手应停止写入并保留已有改动。审查和修复也可以分两轮进行。
 
-自动选择由宿主和模型决定。若效果不符合预期，在 Codex 的 `$` 菜单或 `claude plugin details 5io@ai-tools` 中先核对已安装技能，再看本轮的技能调用或入口读取记录。需要指定时，可在 Codex 选择 `$5io-plan`，或在 Claude Code 输入 `/5io:5io-plan`。
+> 对照 main 审查这个分支，列出回归风险和证据，先别改。
+
+> 修复刚确认的漏单问题，保留其他逻辑，补回归测试。不要提交。
+
+项目有更贴合任务的专用流程时，优先采用项目流程。只改错别字等小任务可以直接完成。缺少配套技能或执行工具时，继续做能独立完成的部分，并说明哪些检查尚未完成。
+
+### 设计和开发界面
+
+> 订单筛选区要加一个清空按钮，清空后恢复全部客户。手机和电脑上怎么布局更合适？先给方案。
+
+> 就按刚才说的做。
+
+选用界面技能后，第一轮应先看现有设计稿、规范、组件和同类页面，给出布局与交互的验收条件。简短确认后应沿用方案开发，优先用宿主已有的浏览器工具打开项目预览，实际操作改动后的页面。例如在窄屏和桌面分别选择长客户名，点击清空，确认恢复全部客户。宿主仍决定工具是否可用以及是否需要授权。缺少预览、工具或权限时应说明哪些效果尚未实测。
+
+[5io-ui-design](plugins/workflows/skills/5io-ui-design/SKILL.md) 与通用技能一起安装。它独立处理界面设计、页面开发和视觉验证，进入审查、排错或重构时只提供与界面有关的专项检查。改后端接口、查一个样式变量、只写交接单都无需启动浏览器。无需配置 Hook、指定设计体系或预先创建 `DESIGN.md`。需要长期维护规范时，可以直接说「把现有页面的设计约定整理到 DESIGN.md，只更新文档」。已有规范优先在原处维护。
+
+查看[界面设计决策](plugins/workflows/skills/5io-ui-design/references/ui-design.md)、[官方设计体系速查](plugins/workflows/skills/5io-ui-design/references/design-systems.md)和[视觉验证](plugins/workflows/skills/5io-ui-design/references/visual-verification.md)。
+
+## 更新和核对
+
+| 宿主 | 从 Git 市场更新 | 查看安装结果 |
+| --- | --- | --- |
+| Codex | `codex plugin marketplace upgrade ai-tools` | `codex plugin list --marketplace ai-tools` |
+| Claude Code | 依次运行 `claude plugin marketplace update ai-tools` 和 `claude plugin update 5io@ai-tools` | `claude plugin details 5io@ai-tools` |
+
+更新后开新会话。自动选择由宿主和模型决定。Codex 的 `$` 菜单和 Claude Code 的技能清单能确认技能可见。要确认某一轮是否使用了技能，请查看该轮的调用记录或 `SKILL.md` 读取记录。需要指定时，可在 Codex 选择 `$5io-plan`，或在 Claude Code 输入 `/5io:5io-plan`。
+
+**5io AI Tools** 是市场品牌，三个宿主都使用市场 ID `ai-tools`。已安装 `5io@ai-tools` 的用户无需因改名重装。若仍登记为 `5io@5io-ai-tools`，先核对来源和安装范围，再通过宿主的插件管理功能切换，只启用一份。市场源码已变化而版本号未更新时，客户端可能保留旧版，可在正式发布后再更新。
 
 ## 技能怎么选
 
@@ -47,6 +68,7 @@ Claude Code 用户更新时，依次运行 `claude plugin marketplace update ai-
 | [5io-explore](plugins/workflows/skills/5io-explore/SKILL.md) | 从导出按钮到生成文件经过哪些代码？找出可以复用的部分，先只读。 |
 | [5io-research](plugins/workflows/skills/5io-research/SKILL.md) | 查官方文档，比较这两个导出库对流式写入的支持，附版本和来源。 |
 | [5io-plan](plugins/workflows/skills/5io-plan/SKILL.md) | 导出失败后怎么重试？给出行为取舍和验收步骤，先别实现。 |
+| [5io-ui-design](plugins/workflows/skills/5io-ui-design/SKILL.md) | 给订单筛选页加一个清空按钮，手机和电脑上都能用。 |
 | [5io-implement](plugins/workflows/skills/5io-implement/SKILL.md) | 按确认的规则实现批量重试，保留失败项，补上测试。 |
 | [5io-delegate](plugins/workflows/skills/5io-delegate/SKILL.md) | 我要让另一个会话接手导出功能，帮我写清范围、基线和验证方法。 |
 | [5io-bug-fix](plugins/workflows/skills/5io-bug-fix/SKILL.md) | 导出总是少一行，帮我复现、定位原因，修好后用原样例复测。 |
