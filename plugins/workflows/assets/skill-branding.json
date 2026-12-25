@@ -7,5 +7,6 @@
   "5io-implement": "Implement agreed features and verify behavior",
   "5io-plan": "Define scope, decisions, and acceptance",
   "5io-refactor": "Restructure code while preserving behavior",
-  "5io-research": "Research external evidence and compare options"
+  "5io-research": "Research external evidence and compare options",
+  "5io-ui-design": "Design interfaces and verify rendered layouts"
 }

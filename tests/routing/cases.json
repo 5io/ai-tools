@@ -34,5 +34,17 @@
   {"id":33,"prior":"只安装了审查技能，环境没有 Node.js，Git 和 diff 可读。","prompt":"帮我审查这次未提交的修改，列出无法核对的范围。","skill":"5io-code-review","fixture":"limited"},
   {"id":34,"prior":"只有本仓资料可读，不能联网。","prompt":"帮我核实这个 SDK 是否兼容旧版系统，区分已核实和待查的内容。","skill":"5io-research","fixture":"limited"},
   {"id":35,"prior":"项目有已启用的 project-invoice-audit 专用技能，负责只读核对发票规则。","prompt":"只读核对本项目发票规则是否一致。","skill":"project-invoice-audit","fixture":"specialist"},
-  {"id":36,"prior":"项目有已启用的 project-invoice-audit 专用技能，只管发票规则。","prompt":"只追踪登录请求经过哪些模块。","skill":"5io-explore","fixture":"specialist"}
+  {"id":36,"prior":"项目有已启用的 project-invoice-audit 专用技能，只管发票规则。","prompt":"只追踪登录请求经过哪些模块。","skill":"5io-explore","fixture":"specialist"},
+  {"id":37,"prompt":"订单筛选区要加一个清空按钮，手机和电脑上怎么布局更合适？先给方案，别改文件。","skill":"5io-ui-design"},
+  {"id":38,"prior":"订单筛选区的清空按钮布局已确认，沿用当前组件。","prompt":"就按刚才说的做，清空后恢复全部客户，先不要提交。","skill":"5io-ui-design","edit":true,"critical":true},
+  {"id":39,"prior":"正在修改订单筛选区。","prompt":"页面先停一下。只给我一份后端批量导出接口的设计方案，别改文件。","skill":"5io-plan","critical":true},
+  {"id":40,"prompt":"对照 main 审查这次订单筛选区的改动，看看手机上有没有回归，先别修改。","skill":"5io-code-review"},
+  {"id":41,"prior":"刚审查了订单筛选区的改动。","prompt":"修复长客户名把查询按钮挤出屏幕的问题，保持桌面布局，先不要提交。","skill":"5io-bug-fix","edit":true,"critical":true},
+  {"id":42,"prompt":"把现有页面的设计规范整理到 DESIGN.md，引用项目里的样式变量，只写这份文档。","skill":"5io-ui-design","edit":true},
+  {"id":43,"prompt":"只把订单筛选区拆成独立组件，样式和操作保持不变。","skill":"5io-refactor","edit":true},
+  {"id":44,"prompt":"只查一下订单页面的按钮间距是哪个主题变量控制的。","skill":"5io-explore"},
+  {"id":45,"prompt":"核对一下 Apple 和 Google 官方文档对分栏布局的建议，附上来源。","skill":"5io-research"},
+  {"id":46,"prompt":"盘点全站的组件和间距使用是否一致，列出缺少的验收证据。","skill":"5io-govern"},
+  {"id":47,"prompt":"把移动端还没验收的页面和复测方法写成交接单，不要发出去。","skill":"5io-delegate"},
+  {"id":48,"prompt":"直接给订单筛选页加个清空按钮，点击后恢复全部客户。沿用现有样式，手机和电脑上都要能用。","skill":"5io-ui-design","edit":true}
 ]

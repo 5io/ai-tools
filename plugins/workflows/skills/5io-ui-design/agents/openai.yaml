@@ -1,0 +1,8 @@
+# Generated from plugins/workflows/assets/skill-branding.json.
+interface:
+  display_name: "5io-ui-design"
+  short_description: "Design interfaces and verify rendered layouts"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+policy:
+  allow_implicit_invocation: true

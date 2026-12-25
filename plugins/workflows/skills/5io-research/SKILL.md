@@ -1,6 +1,6 @@
 ---
 name: 5io-research
-description: "查官方文档、核实版本支持、对比技术或竞品，给出来源和限制。Research external evidence and compare options. 只查本仓实现用 explore。"
+description: "查官方文档或发布记录，核实 API 从哪个版本开始支持、SDK 兼容性，或对比产品能力和价格并给出来源。Verify versions and compare providers using official docs, release notes or pricing. 仅追踪仓内实现用 explore。"
 ---
 
 # 外部调研
