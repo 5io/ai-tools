@@ -3,25 +3,30 @@ import { spawnSync } from "node:child_process";
 import { cpSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { devNull, tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const source = fileURLToPath(new URL("../../", import.meta.url));
 const hosts = ["codex", "claude"];
 const args = process.argv.slice(2);
-if (args.length > 1 || (args.length && !hosts.includes(args[0]))) {
-  console.error("Usage: node tests/routing/hosts.mjs [codex|claude]");
+const upgrade = args[0] === "--upgrade";
+const [, previous, candidate] = upgrade ? args.splice(0, 3) : [];
+if (args.length > 1 || (args.length && !hosts.includes(args[0])) ||
+    (upgrade && (!/^v\d+\.\d+\.\d+$/.test(previous) || !/^[a-f0-9]{7,40}$/.test(candidate)))) {
+  console.error("Usage: node tests/routing/hosts.mjs [--upgrade PREVIOUS_TAG CANDIDATE_SHA] [codex|claude]");
   process.exit(1);
 }
 
-function codexSkills(output, skills) {
-  let messages;
+function hostJson(output) {
   try {
-    messages = JSON.parse(output);
+    return JSON.parse(output);
   } catch {
-    // A JSON parse error can quote the private prompt.
-    throw new Error("Invalid JSON from codex debug prompt-input");
+    // A JSON parse error can quote the private prompt or host state.
+    throw new Error("Invalid JSON from the host");
   }
-  const entries = messages.filter(({ role }) => role === "developer")
+}
+
+function codexSkills(output, skills) {
+  const entries = hostJson(output).filter(({ role }) => role === "developer")
     .flatMap(({ content }) => content.filter(({ type }) => type === "input_text"))
     .flatMap(({ text }) => [...text.matchAll(/^- 5io:([\w-]+)(?=[:\s]|$)(.*)$/gm)]);
   // Some hosts list only names and paths. When descriptions are present, check
@@ -61,15 +66,75 @@ function verify(host, root) {
     HTTP_PROXY: proxy, HTTPS_PROXY: proxy, ALL_PROXY: proxy, NO_COLOR: "1",
   };
   for (const dir of [env.CODEX_HOME, env.CLAUDE_CONFIG_DIR, target]) mkdirSync(dir, { recursive: true });
-  function run(args, cwd = root) {
-    const result = spawnSync(host, args, { cwd, env, encoding: "utf8", timeout: 30_000 });
+  function command(program, args, cwd = root) {
+    const result = spawnSync(program, args, { cwd, env, encoding: "utf8", timeout: 30_000 });
     if (result.error) throw result.error;
     // Never relay raw host output, even on failure.
-    if (result.status !== 0) throw new Error(`${args.join(" ")} failed (${result.signal ?? result.status})`);
+    if (result.status !== 0) throw new Error(`${program} ${args.join(" ")} failed (${result.signal ?? result.status})`);
     return result.stdout;
+  }
+  const run = (args, cwd) => command(host, args, cwd);
+  const id = "5io@ai-tools";
+  function install(location) {
+    run(["plugin", "marketplace", "add", location]);
+    run(["plugin", host === "codex" ? "add" : "install", id]);
+  }
+  function check(version) {
+    if (version) {
+      const installed = host === "codex"
+        ? hostJson(run(["plugin", "list", "--marketplace", "ai-tools", "--json"])).installed.find((p) => p.pluginId === id)
+        : hostJson(run(["plugin", "list", "--json"])).find((p) => p.id === id);
+      assert.ok(installed?.enabled && installed.version === version, `Expected enabled ${id} at ${version}`);
+    }
+    const skills = join(market, "plugins/workflows/skills");
+    const expected = readdirSync(skills, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
+    assert.ok(expected.length, "Missing source skills");
+    assert.equal(readdirSync(target).length, 0, "Installation changed the empty target");
+    const actual = host === "codex"
+      ? codexSkills(run(["debug", "prompt-input"], target), skills)
+      : claudeSkills(run(["plugin", "details", id], target));
+    assert.equal(readdirSync(target).length, 0, "Discovery changed the empty target");
+    assert.deepEqual(actual.sort(), expected);
+    console.log(`PASS ${host}${version ? " " + version : ""} (${actual.length} skills): ${actual.join(", ")}`);
   }
 
   const catalog = host === "codex" ? ".agents/plugins/marketplace.json" : ".claude-plugin/marketplace.json";
+  if (upgrade) {
+    // Both hosts recognize an HTTPS URL as a Git marketplace. Git may only
+    // access files, and resolves this URL to the same disposable repository.
+    const location = "https://example.invalid/5io/ai-tools.git";
+    Object.assign(env, {
+      GIT_ALLOW_PROTOCOL: "file", GIT_CONFIG_COUNT: "1",
+      GIT_CONFIG_KEY_0: `url.${pathToFileURL(market).href}.insteadOf`, GIT_CONFIG_VALUE_0: location,
+    });
+    command("git", ["init", "--initial-branch=main", market]);
+    const git = (...args) => command("git", args, market);
+    function advance(ref) {
+      const sha = command("git", ["rev-parse", "--verify", `${ref}^{commit}`], source).trim();
+      git("fetch", "--no-tags", source, sha);
+      const tree = git("ls-tree", "-r", "FETCH_HEAD", "--", ".agents", ".claude-plugin", "plugins");
+      assert.ok(!/^(120000|160000) /m.test(tree), "Unexpected symlink or submodule in marketplace");
+      git("merge", "--ff-only", "FETCH_HEAD");
+      assert.equal(git("rev-parse", "HEAD").trim(), sha);
+      return JSON.parse(readFileSync(join(market, "plugins/workflows/plugin.json"), "utf8")).version;
+    }
+    const baseline = advance("refs/tags/" + previous);
+    assert.equal("v" + baseline, previous, "Tag and released manifest differ");
+    install(location);
+    check(baseline);
+    const next = advance(candidate);
+    assert.ok(/^\d+\.\d+\.\d+$/.test(next) && next.localeCompare(baseline, "en", { numeric: true }) > 0,
+      "Candidate must use a newer version");
+    if (host === "codex") {
+      run(["plugin", "marketplace", "upgrade", "ai-tools"]);
+    } else {
+      run(["plugin", "marketplace", "update", "ai-tools"]);
+      run(["plugin", "update", id]);
+    }
+    check(next);
+    return;
+  }
   for (const path of [catalog, "plugins/workflows"]) {
     cpSync(join(source, path), join(market, path), {
       recursive: true,
@@ -79,19 +144,8 @@ function verify(host, root) {
       },
     });
   }
-  const skills = join(market, "plugins/workflows/skills");
-  const expected = readdirSync(skills, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
-  assert.ok(expected.length, "Missing source skills");
-  run(["plugin", "marketplace", "add", market]);
-  run(["plugin", host === "codex" ? "add" : "install", "5io@ai-tools"]);
-  assert.equal(readdirSync(target).length, 0, "Installation changed the empty target");
-  const actual = host === "codex"
-    ? codexSkills(run(["debug", "prompt-input"], target), skills)
-    : claudeSkills(run(["plugin", "details", "5io@ai-tools"], target));
-  assert.equal(readdirSync(target).length, 0, "Discovery changed the empty target");
-  assert.deepEqual(actual.sort(), expected);
-  console.log(`PASS ${host} (${actual.length} skills): ${actual.join(", ")}`);
+  install(market);
+  check();
 }
 
 let verified = 0;
@@ -101,7 +155,7 @@ for (const host of args.length ? args : hosts) {
     verify(host, root);
     verified++;
   } catch (error) {
-    if (error.code === "ENOENT" && error.path === host) {
+    if (!upgrade && error.code === "ENOENT" && error.path === host) {
       console.warn(`SKIP ${host}: CLI unavailable`);
     } else {
       console.error(`FAIL ${host}: ${error.message}`);

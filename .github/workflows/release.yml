@@ -1,0 +1,72 @@
+name: Release 5io Workflows
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-5io-workflows
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/verify.yml
+
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      tree: ${{ steps.prepare.outputs.tree }}
+    steps:
+      - name: Require main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Select main when running this workflow."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - name: Prepare and check the release archive
+        id: prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release.mjs prepare
+      - name: Verify upgrades from the published Git marketplace
+        if: steps.prepare.outputs.tree != ''
+        env:
+          PREVIOUS: ${{ steps.prepare.outputs.previous }}
+          CANDIDATE: ${{ steps.prepare.outputs.candidate }}
+        run: |
+          npm install --prefix "$RUNNER_TEMP/hosts" --no-audit --no-fund \
+            @openai/codex@0.154.0 @anthropic-ai/claude-code@2.1.311
+          export PATH="$RUNNER_TEMP/hosts/node_modules/.bin:$PATH"
+          node tests/routing/hosts.mjs --upgrade "$PREVIOUS" "$CANDIDATE"
+
+  publish:
+    needs: [verify, candidate]
+    if: github.ref == 'refs/heads/main' && needs.candidate.outputs.tree != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - name: Rebuild the verified tree and publish the version, tag and ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERIFIED_TREE: ${{ needs.candidate.outputs.tree }}
+        run: node scripts/release.mjs publish

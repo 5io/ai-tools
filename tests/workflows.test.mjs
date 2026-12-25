@@ -9,6 +9,7 @@ import "./marketplace.mjs";
 import "./discovery.mjs";
 import "./guidance.mjs";
 import "./routing/checks.mjs";
+import "./release.mjs";
 
 test("fixture commands leave the invoking Git hook's repository and index intact", (context) => {
   const outer = fixture(context);
