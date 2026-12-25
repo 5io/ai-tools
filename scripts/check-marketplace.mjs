@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmdirSync, statSync, writeFileSync } from "node:fs";
-import { dirname, resolve, sep } from "node:path";
+import {
+  accessSync, constants, copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync,
+  readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync,
+} from "node:fs";
+import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root = fileURLToPath(new URL("../", import.meta.url));
+const root = resolve(fileURLToPath(new URL("../", import.meta.url)));
 const pluginDirectory = resolve(root, "plugins");
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 const marketplace = readJson(resolve(root, ".agents/plugins/marketplace.json"));
@@ -27,14 +30,17 @@ for (const host of companionHosts) {
 }
 
 const args = process.argv.slice(2);
-assert.ok(args.length === 0 || (args.length === 1 && ["--stamp-version", "--sync-branding"].includes(args[0])),
-  "Usage: node scripts/check-marketplace.mjs [--stamp-version | --sync-branding]");
 const stamp = args[0] === "--stamp-version";
 const syncBranding = args[0] === "--sync-branding";
+const checkRelease = args[0] === "--check-release";
+assert.ok(args.length === 0 || (args.length === 1 && (stamp || syncBranding)) ||
+  (args.length === 2 && checkRelease),
+  "Usage: node scripts/check-marketplace.mjs [--stamp-version | --sync-branding | --check-release PREVIOUS_VERSION]");
+const lock = resolve(root, ".stamp-version.lock");
+const clearLock = () => rmSync(lock, { recursive: true, force: true });
 if (stamp) {
-  const lock = resolve(root, ".stamp-version.lock");
   mkdirSync(lock);
-  process.on("exit", () => rmdirSync(lock));
+  process.on("exit", clearLock);
 }
 const publishedBaseline = "0.4.0";
 const versionPattern = /^(0|[1-9]\d?)\.([1-9]\d{2,3})\.([1-4]\d{4})$/;
@@ -59,7 +65,8 @@ function readVersion(version) {
   const [year, monthDay, patch] = match.slice(1).map(Number);
   const sequence = patch - releaseDay(2000 + year, monthDay);
   assert.ok(sequence >= 1 && sequence <= 99, `Invalid release sequence: ${version}`);
-  return { year, monthDay, sequence };
+  // The five-digit patch already encodes the day of year and daily sequence.
+  return { year, monthDay, sequence, order: year * 100_000 + patch };
 }
 
 function stampVersion(previous, now) {
@@ -79,6 +86,45 @@ function stampVersion(previous, now) {
 }
 
 const now = new Date();
+const previousRelease = checkRelease && args[1] !== publishedBaseline ? readVersion(args[1]) : null;
+
+function writeVersions() {
+  // Stage every replacement and its exact original before changing any live file.
+  const staged = [];
+  for (const [path, manifest] of pending) {
+    assert.ok(statSync(path).mode & 0o222, `Read-only manifest: ${path}`);
+    accessSync(path, constants.W_OK);
+    const backup = resolve(lock, relative(root, path));
+    const next = backup + ".new";
+    mkdirSync(dirname(backup), { recursive: true });
+    copyFileSync(path, backup, constants.COPYFILE_EXCL);
+    copyFileSync(path, next, constants.COPYFILE_EXCL);
+    writeFileSync(next, JSON.stringify(manifest, null, 2) + "\n");
+    staged.push({ path, backup, next });
+  }
+
+  const replaced = [];
+  try {
+    for (const entry of staged) {
+      renameSync(entry.next, entry.path);
+      replaced.push(entry);
+    }
+  } catch (error) {
+    const failures = [error];
+    for (const { backup, path } of replaced.reverse()) {
+      try {
+        renameSync(backup, path);
+      } catch (failure) {
+        failures.push(failure);
+      }
+    }
+    if (failures.length > 1) {
+      process.off("exit", clearLock);
+      throw new AggregateError(failures, `Rollback incomplete. Recover original manifests from ${lock}`);
+    }
+    throw error;
+  }
+}
 
 function checkLinks(file, boundary, content = readFileSync(file, "utf8"), allowDirectory = false) {
   // shortcut: checks inline local links; extend when reference-style links are adopted.
@@ -90,8 +136,18 @@ function checkLinks(file, boundary, content = readFileSync(file, "utf8"), allowD
   }
 }
 
+function checkedPath(base, ...parts) {
+  const path = resolve(base, ...parts);
+  assert.ok(path.startsWith(base + sep), `Path escapes ${base}: ${path}`);
+  // Missing output directories are valid. Reject links, including dangling links, before mkdir or write.
+  for (let entry = path; entry !== base; entry = dirname(entry)) {
+    assert.ok(!lstatSync(entry, { throwIfNoEntry: false })?.isSymbolicLink(), `Unexpected symbolic link: ${entry}`);
+  }
+  return path;
+}
+
 function syncSkillBranding(plugin, skills) {
-  const config = readJson(resolve(plugin, "assets/skill-branding.json"));
+  const config = readJson(checkedPath(plugin, "assets/skill-branding.json"));
   assert.deepEqual(Object.keys(config).sort(), skills.map(({ name }) => name).sort(),
     "Skill branding must match the packaged skill names");
 
@@ -108,11 +164,13 @@ function syncSkillBranding(plugin, skills) {
       "  short_description: " + JSON.stringify(description),
       "  icon_small: " + JSON.stringify(icon),
       "  icon_large: " + JSON.stringify(icon),
+      "policy:",
+      "  allow_implicit_invocation: true",
       "",
     ].join("\n");
-    const svg = readFileSync(resolve(plugin, "assets", name + ".svg"), "utf8");
-    generated.set(resolve(plugin, "skills", name, "agents/openai.yaml"), manifest);
-    generated.set(resolve(plugin, "skills", name, icon), svg);
+    const svg = readFileSync(checkedPath(plugin, "assets", name + ".svg"), "utf8");
+    generated.set(checkedPath(plugin, "skills", name, "agents/openai.yaml"), manifest);
+    generated.set(checkedPath(plugin, "skills", name, icon), svg);
   }
   for (const [path, content] of generated) {
     if (syncBranding) {
@@ -128,29 +186,28 @@ function syncSkillBranding(plugin, skills) {
 
 const pluginNames = new Set();
 const packagePaths = new Set();
-const realPluginDirectory = realpathSync(pluginDirectory);
 const skillNames = new Set();
 for (const { name, source } of marketplace.plugins) {
   assert.match(name, /^5io(?:-[a-z0-9]+)*$/);
   assert.ok(!pluginNames.has(name), `Duplicate plugin: ${name}`);
   pluginNames.add(name);
   assert.equal(source.source, "local");
-  const plugin = resolve(root, source.path);
+  const plugin = checkedPath(root, source.path);
   assert.equal(dirname(plugin), pluginDirectory, `Package must be inside plugins/: ${name}`);
   assert.ok(!packagePaths.has(plugin), `Duplicate package path: ${source.path}`);
   packagePaths.add(plugin);
 
   const realPlugin = realpathSync(plugin);
-  assert.equal(dirname(realPlugin), realPluginDirectory, `Package resolves outside plugins/: ${name}`);
-  const manifestPath = resolve(plugin, "plugin.json");
-  const companionPaths = companionHosts.map((host) => resolve(plugin, host, "plugin.json"));
-  for (const path of [manifestPath, ...companionPaths]) {
-    assert.ok(realpathSync(path).startsWith(realPlugin + sep), `Manifest resolves outside its package: ${path}`);
-  }
+  const manifestPath = checkedPath(plugin, "plugin.json");
+  const companionPaths = companionHosts.map((host) => checkedPath(plugin, host, "plugin.json"));
   const manifest = readJson(manifestPath);
   assert.equal(manifest.$schema, "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json");
   assert.equal(manifest.name, name);
-  if (!stamp || manifest.version !== publishedBaseline) readVersion(manifest.version);
+  if (!stamp || manifest.version !== publishedBaseline) {
+    const version = readVersion(manifest.version);
+    if (previousRelease) assert.ok(version.order > previousRelease.order,
+      `Release ${manifest.version} must be newer than ${args[1]} for ${name}`);
+  }
   assert.ok(manifest.description?.trim(), `Missing description: ${name}`);
   const website = "https://5io.cc/ai-tools";
   const manifests = [[manifestPath, manifest]];
@@ -171,7 +228,7 @@ for (const { name, source } of marketplace.plugins) {
   assert.equal(manifest.extensions?.["com.openai"]?.interface?.websiteURL, website, `Codex website differs: ${name}`);
   assert.ok(manifest.description.includes(website), `Missing website in description: ${name}`);
 
-  const skills = readdirSync(resolve(plugin, "skills"), { withFileTypes: true })
+  const skills = readdirSync(checkedPath(plugin, "skills"), { withFileTypes: true })
     .filter((entry) => entry.isDirectory());
   assert.ok(skills.length, `No skills in ${name}`);
   if (plugin === resolve(pluginDirectory, "workflows")) syncSkillBranding(plugin, skills);
@@ -200,7 +257,7 @@ checkLinks(resolve(root, "AGENTS.md"), realpathSync(root), undefined, true);
 for (const [, id] of readme.matchAll(/^(?:codex plugin add|(?:claude|codebuddy) plugin install) +(\S+)\r?$/gm)) {
   assert.ok([...pluginNames].some((name) => id === `${name}@${marketplace.name}`), `Unknown install ID in README: ${id}`);
 }
-for (const [path, manifest] of pending) writeFileSync(path, JSON.stringify(manifest, null, 2) + "\n");
+if (stamp) writeVersions();
 if (stamp) for (const path of marketplace.plugins.map(({source}) => source.path)) {
   console.log(`Version ${readJson(resolve(root, path, "plugin.json")).version}`);
 }

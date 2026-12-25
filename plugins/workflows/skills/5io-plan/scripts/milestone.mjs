@@ -46,7 +46,8 @@ try {
   if (!["init", "check"].includes(command) || !file || extra.length) {
     throw new Error("Usage: node milestone.mjs init|check <file.json> (init reads JSON from stdin)");
   }
-  const record = JSON.parse(readFileSync(command === "init" ? 0 : file, "utf8").replace(/^\uFEFF/, ""));
+  const bytes = readFileSync(command === "init" ? 0 : file);
+  const record = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
   validate(record);
   if (command === "init") writeFileSync(file, JSON.stringify(record, null, 2) + "\n", { flag: "wx" });
   console.log(JSON.stringify({ version: record.version, tasks: record.tasks.length }));

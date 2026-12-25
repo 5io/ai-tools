@@ -1,6 +1,8 @@
 # Generated from plugins/workflows/assets/skill-branding.json.
 interface:
   display_name: "5io-govern"
-  short_description: "Check milestone evidence and project rules"
+  short_description: "Audit a repository or milestone"
   icon_small: "./assets/icon.svg"
   icon_large: "./assets/icon.svg"
+policy:
+  allow_implicit_invocation: true

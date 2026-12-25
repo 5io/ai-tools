@@ -1,21 +1,42 @@
-import { execFileSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 
-function git(directory, args, input) {
-  try {
-    return execFileSync("git", [
-      "--no-optional-locks", "--no-replace-objects", "-c", "core.fsmonitor=false", "-C", directory, ...args,
-    ], {
-      encoding: "utf8",
-      maxBuffer: 16 * 1024 * 1024,
-      input,
-      stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
-    });
-  } catch (error) {
-    throw new Error(error.stderr?.trim() || error.message);
+const gitEnv = { ...process.env };
+
+function git(directory, args, { input, encoding = "utf8", allowMissing, warnings } = {}) {
+  const { stdout, stderr, error, status } = spawnSync("git", [
+    "--no-optional-locks", "--no-replace-objects", "-c", "core.fsmonitor=false", "-C", directory, ...args,
+  ], { env: gitEnv, encoding, maxBuffer: 16 * 1024 * 1024, input });
+  if (error) throw error;
+  const diagnostic = stderr.toString().trim();
+  if (allowMissing && status === 1 && !diagnostic) return null;
+  if (status !== 0) throw new Error(diagnostic || `git ${args[0]} failed (status ${status})`);
+  if (diagnostic) warnings?.push(diagnostic);
+  return stdout;
+}
+
+function repositoryRoot(repo) {
+  if (repo !== undefined) {
+    // An explicit target must not inherit a hook's repository or temporary index.
+    if (!repo.trim()) throw new Error("--repo requires a non-empty directory");
+    const local = new Set(git(".", ["rev-parse", "--local-env-vars"]).trim().split(/\r?\n/));
+    for (const name of Object.keys(gitEnv)) if (local.has(name.toUpperCase())) delete gitEnv[name];
   }
+  return git(repo ?? ".", ["rev-parse", "--show-toplevel"]).replace(/\r?\n$/, "");
+}
+
+function defaultBase(root) {
+  const head = git(root, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"], { allowMissing: true });
+  if (head) return head.trim();
+  // Only an unborn branch can use the empty tree. A broken HEAD must fail the scan.
+  const branch = git(root, ["symbolic-ref", "HEAD"]).trim();
+  if (!branch.startsWith("refs/heads/") ||
+      git(root, ["show-ref", "--verify", "--quiet", branch], { allowMissing: true }) !== null) {
+    throw new Error("HEAD does not identify a commit");
+  }
+  return git(root, ["hash-object", "-t", "tree", "--stdin"], { input: "" }).trim();
 }
 
 function isRepoPath(path) {
@@ -43,10 +64,11 @@ function matches(path, rules = []) {
 function readScope(root, file, ref) {
   if (file === undefined && ref === undefined) return { config: {}, scopeSource: null };
   if (!file?.trim()) throw new Error("--scope requires a non-empty JSON path");
+  const parse = (bytes) => JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
 
   if (ref === undefined) {
     const path = resolve(file);
-    return { config: JSON.parse(readFileSync(path, "utf8")), scopeSource: { kind: "file", path } };
+    return { config: parse(readFileSync(path)), scopeSource: { kind: "file", path } };
   }
 
   if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(ref) || !isRepoPath(file)) {
@@ -56,7 +78,7 @@ function readScope(root, file, ref) {
   if (git(root, ["cat-file", "-t", commit]).trim() !== "commit") {
     throw new Error("--scope-ref must identify a commit");
   }
-  const config = JSON.parse(git(root, ["cat-file", "blob", `${commit}:${file}`]));
+  const config = parse(git(root, ["cat-file", "blob", `${commit}:${file}`], { encoding: "buffer" }));
   return { config, scopeSource: { kind: "commit", commit, path: file } };
 }
 
@@ -73,7 +95,8 @@ function worktreeLimits(root) {
   if (!filters.size || !tracked.length) return { unchecked, filteredPaths: [] };
 
   const paths = new Set(tracked.map((line) => line.slice(2)));
-  const fields = git(root, ["check-attr", "-z", "--stdin", "filter"], [...paths].join("\0") + "\0").split("\0");
+  const input = [...paths].join("\0") + "\0";
+  const fields = git(root, ["check-attr", "-z", "--stdin", "filter"], { input }).split("\0");
   const filteredPaths = [];
   for (let index = 0; index + 2 < fields.length; index += 3) {
     if (filters.has(fields[index + 2])) filteredPaths.push(fields[index]);
@@ -100,7 +123,7 @@ function readChanges(output) {
 function main() {
   const { values } = parseArgs({
     options: {
-      repo: { type: "string", default: "." },
+      repo: { type: "string" },
       scope: { type: "string" },
       "scope-ref": { type: "string" },
       mode: { type: "string" },
@@ -125,8 +148,7 @@ function main() {
     throw new Error("--include-untracked requires unstaged or worktree mode");
   }
 
-  const root = mode === "scope" && values["scope-ref"] === undefined
-    ? null : git(repo, ["rev-parse", "--show-toplevel"]).replace(/\r?\n$/, "");
+  const root = mode === "scope" && values["scope-ref"] === undefined ? null : repositoryRoot(repo);
   const { config, scopeSource } = readScope(root, scope, values["scope-ref"]);
   if (!config || typeof config !== "object" || Array.isArray(config)) {
     throw new Error("Scope JSON must be an object");
@@ -145,9 +167,16 @@ function main() {
   }
 
   const resolveCommit = (ref) => git(root, ["rev-parse", "--verify", "--end-of-options", `${ref}^{commit}`]).trim();
-  const baseCommit = mode === "unstaged" ? null : resolveCommit(base ?? "HEAD");
+  const baseCommit = mode === "unstaged" ? null : base === undefined ? defaultBase(root) : resolveCommit(base);
   const targetCommit = mode === "commits" ? resolveCommit(target) : null;
-  const diffBase = values["merge-base"] ? git(root, ["merge-base", baseCommit, targetCommit]).trim() : baseCommit;
+  let diffBase = baseCommit;
+  if (values["merge-base"]) {
+    const result = git(root, ["merge-base", "--all", baseCommit, targetCommit], { allowMissing: true });
+    if (!result) throw new Error("No common ancestor for --merge-base");
+    const bases = result.trim().split(/\r?\n/);
+    if (bases.length !== 1) throw new Error("Multiple merge bases. Specify --base explicitly and omit --merge-base.");
+    diffBase = bases[0];
+  }
 
   const usesWorktree = mode === "unstaged" || mode === "worktree";
   const { unchecked, filteredPaths } = usesWorktree
@@ -159,8 +188,11 @@ function main() {
   if (targetCommit) args.push(targetCommit);
   const changes = filteredPaths.length ? [] : readChanges(git(root, [...args, "--"]));
   const includesUntracked = Boolean(values["include-untracked"]) && !filteredPaths.length;
+  const warnings = [];
   if (includesUntracked) {
-    for (const path of git(root, ["ls-files", "-z", "--others", "--exclude-standard"]).split("\0").filter(Boolean)) {
+    // Git can skip unreadable directories and still exit successfully.
+    const untracked = git(root, ["ls-files", "-z", "--others", "--exclude-standard"], { warnings });
+    for (const path of untracked.split("\0").filter(Boolean)) {
       changes.push({ status: "?", path });
     }
   }
@@ -176,7 +208,7 @@ function main() {
     base: baseCommit,
     comparedFrom: diffBase ?? "index",
     target: targetCommit ?? (mode === "staged" ? "index" : "worktree"),
-    includesUntracked,
+    includesUntracked: includesUntracked && !warnings.length,
     hasAllowedScope: allowed !== undefined,
     scopeSource,
     unchecked,
@@ -184,10 +216,12 @@ function main() {
     changes,
   }, null, 2));
 
+  if (warnings.length) console.error("Untracked scan incomplete:", ...warnings);
   if (unchecked.length || filteredPaths.length) {
     console.error("Worktree scan incomplete: see unchecked index paths or configured filter paths. Use staged or commits for a snapshot.");
-    process.exitCode = 2;
-  } else if (changes.some((change) => change.outside?.length || change.restricted.length)) {
+  }
+  if (unchecked.length || filteredPaths.length || warnings.length) process.exitCode = 2;
+  else if (changes.some((change) => change.outside?.length || change.restricted.length)) {
     process.exitCode = 1;
   }
 }
