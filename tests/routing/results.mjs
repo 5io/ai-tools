@@ -54,9 +54,9 @@ export function summarize(suite, repeat, records, writable = false, hostBrowser 
             else missingLayout.push(key);
           }
         }
-        // Opaque tools leave the turn unverified. Still report independent
-        // evidence gaps above, without scoring the turn as a positive hit.
-        if (!row.observable) {
+        // An unreadable skill body cannot prove a clean control. A confirmed
+        // invocation still counts, even if an earlier read was garbled.
+        if (!row.observable || (!skill && !row.skill && row.diagnostics?.unconfirmed?.length)) {
           if (!unverified.includes(key)) unverified.push(key);
           continue;
         }

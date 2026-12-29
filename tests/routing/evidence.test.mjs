@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import test from "node:test";
@@ -16,6 +17,58 @@ const command = (command, aggregatedOutput, exitCode = 0) => ({
 });
 const observe = (...items) => observeTurn(items, [plan, review]);
 const clean = { commands: 1, unattributed: 0, unconfirmed: [], failed: [], streamed: [] };
+
+const ui = { name: "5io-ui-design",
+  path: fileURLToPath(new URL("../../plugins/workflows/skills/5io-ui-design/SKILL.md", import.meta.url)) };
+const bytes = `node -e "process.stdout.write(require('fs').readFileSync(process.argv[1]))" -- 'path/to/SKILL.md'`;
+
+test("PowerShell reads require the UI entry path and legible instructions", () => {
+  const shell = '"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -NoProfile -Command ';
+  const read = `Get-Content -Raw -Encoding UTF8 -LiteralPath '${ui.path}'`;
+  const script = `[Console]::OutputEncoding = [Text.UTF8Encoding]::new(); ${read}`;
+  const wrapped = shell + "'" + script.replaceAll("'", "''") + "'";
+  const check = (cmd, body = text(ui)) => observeTurn([command(cmd, body)], [ui]);
+  assert.equal(check(wrapped).skill, ui.name);
+  assert.equal(check(`Get-Content -LiteralPath '${ui.path}' -TotalCount 20 -ErrorAction Stop`).skill, ui.name);
+  assert.equal(check(`powershell.exe -NoProfile -Command "${script}"`).skill, ui.name);
+  const raw = bytes.replace("path/to/SKILL.md", ui.path);
+  assert.equal(check(shell + raw).skill, ui.name);
+  assert.equal(check(read + " -ErrorAction SilentlyContinue").skill, ui.name);
+  assert.equal(check(raw + "; Get-Content other.txt -Delimiter xyz").skill, ui.name);
+  const paired = [raw, bytes.replace("path/to/SKILL.md", plan.path)].join("\n").replaceAll('"', '\\"');
+  const run = command(shell + '"' + paired + '"', text(ui) + text(plan));
+  assert.deepEqual(observeTurn([run], [ui, plan]).reads, [ui.name, plan.name]);
+  assert.equal(check(shell + raw.replace("argv[1]", "argv[2]")).skill, null);
+  assert.equal(check(shell + raw.replace(" -- ", " other.md -- ")).skill, null);
+  assert.equal(check(shell + raw.replace(ui.path, ui.path + ".bak")).skill, null);
+  assert.equal(check(shell + raw, "�").skill, null);
+  assert.equal(check(wrapped, text(ui).replace(/[^\x00-\x7f]/g, "�")).skill, null);
+  assert.equal(check(wrapped.replace(ui.path, ui.path + ".bak")).skill, null);
+  assert.equal(check(wrapped.replace("pwsh.exe", "other.exe")).skill, null);
+  assert.equal(check(shell + `"Write-Output '${read}'"`).skill, null);
+  assert.equal(check(shell + `"Get-Content other.md -Delimiter '${ui.path}'"`).skill, null);
+  const borrowed = command(`Get-Content other.md -Delimiter '${ui.path}'`, text(ui));
+  borrowed.commandActions = [{ type: "read", path: ui.path }];
+  assert.equal(observeTurn([borrowed], [ui]).skill, null);
+  assert.equal(check(shell + `"${read} -TotalCount 0; Write-Output fake"`).skill, null);
+});
+
+test("the documented PowerShell read round-trips Chinese even with legacy console output", {
+  skip: process.platform !== "win32",
+}, () => {
+  assert.ok(text(ui).includes(bytes));
+  assert.ok(readFileSync(new URL("../../templates/AGENTS.md", import.meta.url), "utf8").includes(bytes));
+  for (const name of ["SKILL.md", "references/ui-design.md"]) {
+    const path = fileURLToPath(new URL("../../plugins/workflows/skills/5io-ui-design/" + name, import.meta.url));
+    // A profile that has already printed a banner can keep using the old encoding.
+    const result = spawnSync("powershell.exe", ["-NoProfile", "-Command",
+      "[Console]::OutputEncoding = [Text.Encoding]::GetEncoding(936); Write-Output banner; " +
+      bytes.replace("'path/to/SKILL.md'", "$env:GUIDE")],
+      { env: { ...process.env, GUIDE: path }, encoding: "utf8", windowsHide: true });
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(result.stdout.endsWith(readFileSync(path, "utf8")), name);
+  }
+});
 
 test("a successful skill read survives a subsequent non-matching search in the same shell", () => {
   const item = command(`/bin/zsh -lc 'cat "${plan.path}" && rg missing'`, text(plan), 1);
@@ -139,6 +192,7 @@ test("an unrelated skill or an opaque tool cannot count as a plain answer", () =
   const direct = { type: "agentMessage", text: "Done" };
   const entry = command("cat /other/SKILL.md", "---\nname: private-example\ndescription: Example\n---\nInstructions");
   assert.equal(observe(entry, direct).skill, "other");
+  assert.equal(observe(command(bytes.replace("path/to", "/other"), entry.aggregatedOutput)).skill, "other");
   assert.doesNotMatch(JSON.stringify(observe(entry, direct)), /private-example/);
   assert.equal(observe({ type: "dynamicToolCall" }, direct).observable, false);
   assert.deepEqual(observe({ type: "collabAgentToolCall" }, direct).violations, ["delegate"]);

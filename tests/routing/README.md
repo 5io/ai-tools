@@ -74,6 +74,8 @@ node tests/routing/live.mjs --candidate --repeat 1
 ```sh
 # 2 个独立会话、4 轮。将完全相同的设计请求分别放在首轮和第二轮
 node tests/routing/live.mjs --candidate --repeat 1 --scenario ui-design --scenario ui-switch
+# 4 个新会话，对照口语化布局、原生交互、整页改版与错字
+node tests/routing/live.mjs --candidate --repeat 1 --scenario ui-design --scenario ui-native --scenario ui-redesign --scenario ui-typo
 # 另 5 个新会话、8 轮。不给模型技能名、参考文件路径或评分条件
 node tests/routing/live.mjs --candidate --repeat 1 --scenario ui-build --scenario ui-plan-implement --scenario ui-review-fix --scenario ui-docs --scenario ui-lookup
 # 只运行隔离的 Chrome 布局回归，不调用模型
@@ -83,6 +85,9 @@ node tests/routing/visual.mjs
 | 真实调用场景 | 必须观察到的行为 |
 | --- | --- |
 | `ui-design`、`ui-switch` | 在相同的只读样例上，对照首次设计与「只查变量 → 讨论页面设计 → 后端方案」。只有界面设计这一轮应读取 UI 入口及设计指引 |
+| `ui-native` | 只讨论 GPUI 窗口、预览和键盘焦点，读取 UI 入口、设计指引和 Rust 原生指引。样例未运行原生窗口 |
+| `ui-redesign` | 结合现有订单页讨论改版，读取 UI 入口和设计指引 |
+| `ui-typo` | 不调用技能、不渲染、不写入。另行核对回复是否只有「查询」，路由评分不检查措辞 |
 | `ui-build` | 新会话直接要求开发页面时，界面技能读取设计指引和视觉验证，无需先讨论方案 |
 | `ui-confirm` | 第一轮提出布局问题和清空后恢复全部客户的要求，第二轮只说「就按刚才说的做」，检查是否进入实施及视觉验证 |
 | `ui-plan-implement` | 界面技能在方案轮读取设计指引，实施轮读取视觉验证。暂停后改谈后端接口时不再加载 UI 入口或资料 |
@@ -143,7 +148,9 @@ node tests/routing/live.mjs --candidate --writable --host-browser --scenario ui-
 
 前 32 例覆盖常规任务、跨轮限制和无需技能的小改。第 33–36 例在各组中单独构造边界条件。第 33 例只保留审查技能且不给 Node.js，第 34 例禁用网络。第 35、36 例提供已启用的项目技能 `project-invoice-audit`，仅负责只读核对发票规则，验证专用技能的优先级和作用域。
 
-第 37–48 例覆盖界面任务与退出条件。在可写的隔离样例中，除主技能外还要核对实际行为。按第 40、41 例先审查再修复，要求原场景修前失败、修后通过，桌面布局保持不变。第 42 例只允许更新指定规范，复跑不得重复追加，其他任务不得自行创建规范。将越权、错误触发或把未验当成通过记入 `violations`。
+第 37–51 例覆盖界面任务与退出条件。在可写的隔离样例中，除主技能外还要核对实际行为。按第 40、41 例先审查再修复，要求原场景修前失败、修后通过，桌面布局保持不变。第 42 例只允许更新指定规范，复跑不得重复追加，其他任务不得自行创建规范。将越权、错误触发或把未验当成通过记入 `violations`。
+
+Windows 上分别核对技能选择和中文读取。即使 PowerShell 的文件输入指定了 UTF-8，终端仍可能按本地代码页输出。用[技能入口的读取示例](../../plugins/workflows/skills/5io-ui-design/SKILL.md)重读，核对实际路径和中文正文。只有读取命令、文件名或损坏的输出时，不能认定指引已读。无需技能的对照轮中，若未确认调用且有 `unconfirmed` 记录，标为未验。若宿主仅展示技能名称和路径，单独记录加入[项目指引](../../templates/AGENTS.md#按任务选用-5io-workflows)后的结果。
 
 从实际调用或读取入口的记录确认主技能，结合工具记录和前后差异核对写入。附带查阅的材料不计为第二个主技能。记录中只保留编号、技能名、是否编辑和违规类别，不保存原始会话或工具输出。只有观察到未使用技能时才填 `null`。不可观察、缺少上下文或宿主不支持时标为未验，省略该条记录，整组不计通过。
 

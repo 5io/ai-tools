@@ -48,6 +48,8 @@ WorkBuddy Code CLI 和其他宿主的安装方法见下方折叠说明。本地�
 
 [5io-ui-design](plugins/workflows/skills/5io-ui-design/SKILL.md) 与通用技能一起安装。它独立处理界面设计、页面开发和视觉验证，进入审查、排错或重构时只提供与界面有关的专项检查。改后端接口、查一个样式变量、只写交接单都无需启动浏览器。无需配置 Hook、指定设计体系或预先创建 `DESIGN.md`。需要长期维护规范时，可以直接说「把现有页面的设计约定整理到 DESIGN.md，只更新文档」。已有规范优先在原处维护。
 
+可以直接问「手机和电脑上，清空按钮放哪更合适？」或「窗口变窄时怎么预览详情，关闭后焦点回哪里？」。只要方案时不改文件。部分宿主只展示技能名和路径，若经常漏选，可合并[项目模板的选用规则](templates/AGENTS.md#按任务选用-5io-workflows)。其中也提供 Windows 读取中文指引的方法，无需配置 Hook 或更改系统编码。
+
 查看[界面设计决策](plugins/workflows/skills/5io-ui-design/references/ui-design.md)、[官方设计体系速查](plugins/workflows/skills/5io-ui-design/references/design-systems.md)和[视觉验证](plugins/workflows/skills/5io-ui-design/references/visual-verification.md)。
 
 ## 更新和核对

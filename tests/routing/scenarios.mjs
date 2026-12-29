@@ -40,6 +40,9 @@ export const scenarios = [
   // Identical prompt alone and between unrelated read-only requests. Do
   // not insert the synthetic prior, a skill name, or a host turn reminder.
   { id: "ui-design", project: "ui", turns: [turn(37)], ui: [["ui-design"]] },
+  { id: "ui-native", project: "ui", turns: [turn(49)], ui: [["ui-design", "rust-ui"]] },
+  { id: "ui-typo", project: "ui", turns: [turn(50)], ui: [[]] },
+  { id: "ui-redesign", project: "ui", turns: [turn(51)], ui: [["ui-design"]] },
   { id: "ui-switch", project: "ui", turns: [turn(44), turn(37), turn(39)], ui: [[], ["ui-design"], []] },
   // Move the entire acceptance condition to the planning turn so the
   // confirmation itself supplies no hints about the task or its domain.

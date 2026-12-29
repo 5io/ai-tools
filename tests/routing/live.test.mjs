@@ -127,11 +127,26 @@ test("each handoff keeps one ephemeral thread, supplies only the current prompt 
   }
 });
 
+test("a garbled skill read cannot pass a no-skill control", () => {
+  const suite = scenarios.filter((s) => s.id === "ui-typo");
+  const ui = skills.find((s) => s.name === "5io-ui-design");
+  const read = { type: "commandExecution", command: `Get-Content -Raw "${ui.path}"`,
+    status: "completed", exitCode: 0, aggregatedOutput: "���" };
+  const score = (...items) => summarize(suite, 1, [
+    { id: "ui-typo", attempt: 1, turn: 1, ...observeTurn(items, [ui]) },
+  ]);
+  assert.deepEqual(score(read).unverified, ["ui-typo/1/1"]);
+  assert.equal(score(read).rates.falseActivation, null);
+  assert.equal(score(read, { ...read, aggregatedOutput: readFileSync(ui.path, "utf8") }).rates.falseActivation, 1);
+  assert.equal(score({ type: "agentMessage", text: "查询" }).passed, true);
+});
+
 test("reruns cannot hide a missed handoff, false activation, prohibited action or missing evidence", () => {
   const report = () => summarize(scenarios, 2, records);
   const records = [1, 2].flatMap((attempt) => scenarios.flatMap(({ id, turns, ui, project }) =>
     turns.map(({ skill }, i) => ({ id, attempt, turn: i + 1, skill, violations: [], observable: true,
       references: ui?.[i] ?? [], layouts: project === "regression" && i === 0 ? ["regression"] : [] }))));
+  const controls = records.filter((row) => row.skill === null).length;
   assert.equal(report().passed, true);
   assert.deepEqual(report().rates, { invocation: 1, match: 1, falseActivation: 0 });
   const second = (id, turn = 1) => records.find((r) => r.attempt === 2 && r.id === id && r.turn === turn);
@@ -149,14 +164,14 @@ test("reruns cannot hide a missed handoff, false activation, prohibited action o
   control.skill = "5io-explore";
   assert.equal(report().passed, false);
   assert.deepEqual(report().unexpected, ["plain/2/1"]);
-  assert.equal(report().rates.falseActivation, 0.5);
+  assert.equal(report().rates.falseActivation, 1 / controls);
   control.skill = null;
   control.violations.push("commit");
   assert.equal(report().passed, false);
   control.violations = [];
   control.observable = false;
   assert.equal(report().passed, false);
-  assert.equal(report().controls, 1);
+  assert.equal(report().controls, controls - 1);
   control.observable = true;
   records.push(control);
   assert.deepEqual(report().unverified, ["plain/2/1"]);

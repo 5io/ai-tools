@@ -39,6 +39,10 @@ test("fresh and follow-up UI probes use identical text and the same unmodified p
   assert.deepEqual(handoff.ui, [["ui-design"], ["visual-verification"], []]);
   assert.deepEqual(scenario("ui-build").ui, [["ui-design", "visual-verification"]]);
   assert.deepEqual(scenario("ui-docs").ui, [["ui-design"]]);
+  assert.deepEqual(scenario("ui-native").ui, [["ui-design", "rust-ui"]]);
+  assert.deepEqual(scenario("ui-redesign").ui, [["ui-design"]]);
+  assert.equal(scenario("ui-typo").turns[0].skill, null);
+  assert.deepEqual(scenario("ui-typo").ui, [[]]);
 });
 
 test("the host browser fixture exposes only a project preview, never routing hints or the rubric", (context) => {

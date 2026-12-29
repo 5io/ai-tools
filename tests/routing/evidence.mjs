@@ -6,7 +6,15 @@ import { browserProbe } from "./browser.mjs";
 // only expose the shell wrapper, so handle common readers conservatively.
 function unwrap(command) {
   const wrapped = command.match(/^(?:\S*\/)?(?:ba|z)?sh\s+-\w*c\s+(['"])([\s\S]*)\1$/);
-  return wrapped?.[2] ?? command;
+  if (wrapped) return wrapped[2];
+  const shell = command.match(/^(?:"([^"]+)"|(\S+))\s+(?:-NoProfile\s+)?-Command\s+([\s\S]+)$/i);
+  if (!shell || !/(?:^|[\\/])(?:pwsh|powershell)(?:\.exe)?$/i.test(shell[1] ?? shell[2])) return command;
+  const script = shell[3];
+  if (script.startsWith("'") && script.endsWith("'")) {
+    return script.slice(1, -1).replaceAll("'\"'\"'", "'").replaceAll("''", "'");
+  }
+  if (script.startsWith('"') && script.endsWith('"')) return script.slice(1, -1).replaceAll('\\"', '"');
+  return script;
 }
 
 function commands(command) {
@@ -15,10 +23,36 @@ function commands(command) {
   return (parts ?? []).map((part) => part.trim());
 }
 
-const reader = /^(?:\S*\/)?(?:cat|head|tail|sed|awk|nl|bat|less|more|Get-Content|rg|grep)\s/;
+const reader = /^(?:\S*\/)?(?:cat|head|tail|sed|awk|nl|bat|less|more|[Gg]et-[Cc]ontent|rg|grep)\s/;
 
 function argumentsOf(part) {
   return (part.match(/"[^"]*"|'[^']*'|[^\s]+/g) ?? []).map((arg) => arg.replace(/^(['"])(.*)\1$/, "$2"));
+}
+
+// Recognize the documented Windows read, never arbitrary node -e code.
+function nodeRead(part) {
+  if (!/^node(?:\.exe)? -e /i.test(part)) return;
+  const [, , script, separator, file, ...rest] = argumentsOf(part);
+  if (script === "process.stdout.write(require('fs').readFileSync(process.argv[1]))" &&
+      separator === "--" && file && !rest.length) return file;
+}
+
+// Limit unsupported options to this read. A delimiter is not a source path.
+function contentPaths(args) {
+  const files = [];
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (/^-(?:Raw|LiteralPath|Path)$/i.test(arg)) continue;
+    if ((/^-Encoding$/i.test(arg) && /^utf8(?:NoBOM|BOM)?$/i.test(args[i + 1])) ||
+        (/^-(?:TotalCount|Head)$/i.test(arg) && /^[1-9]\d*$/.test(args[i + 1])) ||
+        (/^-ErrorAction$/i.test(arg) && /^(?:Stop|Continue|SilentlyContinue|Ignore)$/i.test(args[i + 1]))) {
+      i++;
+      continue;
+    }
+    if (arg.startsWith("-")) return [];
+    files.push(arg);
+  }
+  return files;
 }
 
 // Only file operands are read targets. A context size, glob or the search
@@ -45,7 +79,7 @@ function readTargets(item, command, parts, project, entries) {
   const paths = new Set();
   // Allow simple separators but not an echo supplying the apparent body.
   for (const part of parts) {
-    const print = part.match(/^(?:\S*\/)?(?:printf|echo)\b(.*)/);
+    const print = part.match(/^(?:\S*\/)?(?:printf|echo|Write-Output)\b(.*)/i);
     if (print) {
       const label = print[1].replaceAll("\\n", "").replace(/['"]/g, "").trim();
       if (!/^[\s\-=:]*$/.test(label) && !/^[-=]{2,}[\w .-]{1,40}[-=]{2,}$/.test(label)) return paths;
@@ -58,16 +92,22 @@ function readTargets(item, command, parts, project, entries) {
   const base = cd ? resolve(cwd, argumentsOf(cd[1])[0]) : cwd;
   const empty = new Set();
   for (const part of parts) {
+    const file = nodeRead(part);
+    if (file) {
+      paths.add(resolve(base, file));
+      continue;
+    }
     if (!reader.test(part)) continue;
     const [tool, ...args] = argumentsOf(part);
-    const files = ["rg", "grep"].includes(basename(tool)) ? searchPaths(args) : args;
+    const files = /^Get-Content$/i.test(tool) ? contentPaths(args) :
+      ["rg", "grep"].includes(basename(tool)) ? searchPaths(args) : args;
     const zero = ["head", "tail"].includes(basename(tool)) &&
       /(?:^|\s)(?:-(?:[nc] ?)?|--(?:lines|bytes)[= ])0(?:\s|$)/.test(args.join(" "));
     for (const arg of files) (zero ? empty : paths).add(resolve(base, arg));
   }
   for (const action of item.commandActions ?? []) {
     if (action.type !== "read" || !action.path) continue;
-    if (/^(?:\S*\/)?(?:rg|grep)\s/.test(action.command ?? command)) continue;
+    if (/^(?:\S*\/)?(?:rg|grep|Get-Content|node(?:\.exe)? -e)\s/i.test(action.command ?? command)) continue;
     const path = resolve(base, action.path);
     if (!empty.has(path)) paths.add(path);
   }
@@ -240,7 +280,7 @@ export function observeTurn(items, catalog, project, writable = false, previewUr
     // Only examine the model's command output, never open unrelated files.
     const other = item.aggregatedOutput?.match(/^name:\s*["']?([\w-]+)["']?\s*\r?\ndescription:/m);
     if (other && !catalog.some((entry) => entry.name === other[1]) &&
-        parts.some((part) => reader.test(part) && /[/\\]SKILL\.md\b/.test(part))) {
+        parts.some((part) => (reader.test(part) || nodeRead(part)) && /[/\\]SKILL\.md\b/.test(part))) {
       matches.push({ name: "other", offset: other.index });
     }
     let attributed = false;
