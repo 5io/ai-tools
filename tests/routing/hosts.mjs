@@ -8,7 +8,8 @@ import { isolatedGitConfig } from "../git-config.mjs";
 
 const source = fileURLToPath(new URL("../../", import.meta.url));
 const hosts = ["codex", "claude"];
-const args = process.argv.slice(2);
+const main = import.meta.main ?? (process.argv[1] === fileURLToPath(import.meta.url));
+const args = main ? process.argv.slice(2) : [];
 const upgrade = args[0] === "--upgrade";
 const [, previous, candidate] = upgrade ? args.splice(0, 3) : [];
 if (args.length > 1 || (args.length && !hosts.includes(args[0])) ||
@@ -26,9 +27,9 @@ function hostJson(output) {
   }
 }
 
-function codexSkills(output, skills) {
+export function codexSkills(output, skills) {
   const entries = hostJson(output).filter(({ role }) => role === "developer")
-    .flatMap(({ content }) => content.filter(({ type }) => type === "input_text"))
+    .flatMap(({ content = [] }) => content.filter(({ type }) => type === "input_text"))
     .flatMap(({ text }) => [...text.matchAll(/^- 5io:([\w-]+)(?=[:\s]|$)(.*)$/gm)]);
   // Some hosts list only names and paths. When descriptions are present, check
   // what the model sees without printing the rest of its prompt.
@@ -149,21 +150,23 @@ function verify(host, root) {
   check();
 }
 
-let verified = 0;
-for (const host of args.length ? args : hosts) {
-  const root = mkdtempSync(join(tmpdir(), "5io-host-"));
-  try {
-    verify(host, root);
-    verified++;
-  } catch (error) {
-    if (!upgrade && error.code === "ENOENT" && error.path === host) {
-      console.warn(`SKIP ${host}: CLI unavailable`);
-    } else {
-      console.error(`FAIL ${host}: ${error.message}`);
-      process.exitCode = 1;
+if (main) {
+  let verified = 0;
+  for (const host of args.length ? args : hosts) {
+    const root = mkdtempSync(join(tmpdir(), "5io-host-"));
+    try {
+      verify(host, root);
+      verified++;
+    } catch (error) {
+      if (!upgrade && error.code === "ENOENT" && error.path === host) {
+        console.warn(`SKIP ${host}: CLI unavailable`);
+      } else {
+        console.error(`FAIL ${host}: ${error.message}`);
+        process.exitCode = 1;
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
-  } finally {
-    rmSync(root, { recursive: true, force: true });
   }
+  if (!verified) process.exitCode = 1;
 }
-if (!verified) process.exitCode = 1;

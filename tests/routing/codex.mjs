@@ -35,7 +35,7 @@ export function checkCatalog(skills, candidate) {
     digest.update(name).update(text);
     const references = [];
     if (name === "5io-ui-design") {
-      for (const id of ["ui-design", "design-systems", "visual-verification"]) {
+      for (const id of ["ui-design", "design-systems", "visual-verification", "product-patterns", "rust-ui"]) {
         const file = join("references", id + ".md");
         const reference = join(dirname(path), file);
         const body = existsSync(reference) ? readFileSync(reference, "utf8") : null;

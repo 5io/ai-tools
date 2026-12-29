@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { fixture, run } from "../helpers.mjs";
+import { codexSkills } from "./hosts.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const plugin = join(root, "plugins/workflows");
@@ -14,6 +15,25 @@ function output(args) {
   assert.equal(result.status, 0, result.stderr);
   return JSON.parse(result.stdout);
 }
+
+test("host checker rejects an incomplete upgrade instead of silently skipping verification", () => {
+  const result = run(root, process.execPath, ["tests/routing/hosts.mjs", "--upgrade"]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Usage: node tests\/routing\/hosts\.mjs/);
+});
+
+test("Codex discovery skips developer metadata but preserves duplicates and checks descriptions", () => {
+  const item = { type: "input_text", text: "- 5io:5io-ui-design (file: example)" };
+  const discover = (...content) => codexSkills(JSON.stringify([
+    { role: "developer" },
+    { role: "user", content: [item] },
+    { role: "developer", content: [{ ...item, type: "output_text" }, ...content] },
+  ]), join(plugin, "skills"));
+  assert.deepEqual(discover(), []);
+  assert.deepEqual(discover(item), ["5io-ui-design"]);
+  assert.deepEqual(discover(item, item), ["5io-ui-design", "5io-ui-design"]);
+  assert.throws(() => discover({ ...item, text: "- 5io:5io-ui-design: stale" }), /Unexpected Codex description/);
+});
 
 test("all nine workflows and the independent UI skill allow automatic use without a project template or hook", () => {
   const catalog = output(["catalog", "metadata"]);
@@ -71,6 +91,10 @@ test("only the independent UI skill owns and loads design and verification resou
   }
   const design = readFileSync(join(guides, "ui-design.md"), "utf8");
   assert.ok(design.includes("](design-systems.md)") && design.includes("](visual-verification.md)"));
+  assert.ok(design.includes("](product-patterns.md)"));
+  const verification = readFileSync(join(guides, "visual-verification.md"), "utf8");
+  assert.ok(verification.includes("](rust-ui.md)"));
+  for (const id of ["product-patterns", "rust-ui"]) assert.ok(existsSync(join(guides, id + ".md")), id);
   const links = readFileSync(join(guides, "design-systems.md"), "utf8").matchAll(/\]\((https:\/\/[^)]+)\)/g);
   const hosts = new Set([...links].map(([, url]) => new URL(url).hostname));
   for (const host of ["developer.apple.com", "m3.material.io", "fluent2.microsoft.design",
